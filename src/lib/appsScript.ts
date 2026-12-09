@@ -1,0 +1,116 @@
+/**
+ * Server-only client for the Google Apps Script web app (apps-script/Code.gs).
+ * Every call carries the shared secret. Set MOCK_BACKEND=1 to log to the
+ * console and return fake ids instead (MOCK_BACKEND=down simulates an outage).
+ */
+import { generateId } from "./id";
+
+export interface SheetFields {
+  mode: "text" | "voice" | "upload";
+  ui_lang: "ta" | "en";
+  anonymous: boolean;
+  name: string;
+  mobile: string;
+  place: string;
+  age_range: string;
+  scam_type: string;
+  story_text: string;
+  audio_seconds: number | "";
+  transcript: string;
+  transcript_en: string;
+  detected_lang: string;
+  transcription_status: "n/a" | "pending" | "done" | "failed";
+  consent_contact: boolean;
+  consent_promo: boolean;
+  source: string;
+  user_agent: string;
+}
+
+export interface AudioPayload {
+  base64: string;
+  mimeType: string;
+  filename: string;
+}
+
+export type CreateResult =
+  | { ok: true; id: string; row: number; audioUrl: string }
+  | { ok: false; error: "rate_limited" | "save_failed" };
+
+export interface TranscriptUpdate {
+  transcript?: string;
+  transcript_en?: string;
+  detected_lang?: string;
+  status: "done" | "failed";
+}
+
+const mock = () => process.env.MOCK_BACKEND;
+
+// In-memory store for the mock backend (per server process).
+const g = globalThis as unknown as { __sssMock?: { id: string; fields: SheetFields }[] };
+const mockRows = () => (g.__sssMock ??= []);
+
+async function call<T>(body: Record<string, unknown>, timeoutMs: number): Promise<T | null> {
+  const url = process.env.APPS_SCRIPT_URL;
+  const secret = process.env.APPS_SCRIPT_SECRET;
+  if (!url || !secret) {
+    console.error("[appsScript] APPS_SCRIPT_URL / APPS_SCRIPT_SECRET not set");
+    return null;
+  }
+  try {
+    // Apps Script answers POSTs with a 302 to googleusercontent.com; fetch follows it (as GET).
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify({ secret, ...body }),
+      redirect: "follow",
+      signal: AbortSignal.timeout(timeoutMs),
+      cache: "no-store",
+    });
+    if (!res.ok) {
+      console.error("[appsScript] HTTP", res.status, body.action);
+      return null;
+    }
+    return (await res.json()) as T;
+  } catch (e) {
+    console.error("[appsScript]", body.action, (e as Error).message);
+    return null;
+  }
+}
+
+export async function createRow(fields: SheetFields, audio: AudioPayload | null, ipHash: string): Promise<CreateResult> {
+  if (mock() === "down") return { ok: false, error: "save_failed" };
+  if (mock()) {
+    const id = generateId();
+    mockRows().push({ id, fields });
+    const { story_text, ...rest } = fields;
+    console.log("[mock appsScript] create", id, {
+      ...rest,
+      story_text: story_text.slice(0, 80) + (story_text.length > 80 ? "…" : ""),
+      audio: audio ? { mimeType: audio.mimeType, filename: audio.filename, kb: Math.round((audio.base64.length * 0.75) / 1024) } : null,
+    });
+    return { ok: true, id, row: mockRows().length + 1, audioUrl: audio ? `https://drive.google.com/mock/${id}` : "" };
+  }
+  const r = await call<{ ok: boolean; id?: string; row?: number; audioUrl?: string; error?: string }>(
+    { action: "create", fields, audio, ip_hash: ipHash },
+    45_000,
+  );
+  if (r?.ok && r.id) return { ok: true, id: r.id, row: r.row ?? 0, audioUrl: r.audioUrl ?? "" };
+  return { ok: false, error: r?.error === "rate_limited" ? "rate_limited" : "save_failed" };
+}
+
+export async function updateRow(id: string, update: TranscriptUpdate): Promise<boolean> {
+  if (mock() === "down") return false;
+  if (mock()) {
+    console.log("[mock appsScript] update", id, update);
+    return true;
+  }
+  const r = await call<{ ok: boolean }>({ action: "update", id, ...update }, 20_000);
+  return !!r?.ok;
+}
+
+export async function countRows(): Promise<number | null> {
+  if (mock() === "down") return null;
+  if (mock()) return 1284 + mockRows().length;
+  const r = await call<{ ok: boolean; count?: number }>({ action: "count" }, 10_000);
+  return r?.ok && typeof r.count === "number" ? r.count : null;
+}

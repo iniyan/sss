@@ -11,10 +11,11 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-paper: var(--paper);
-  --font-display: var(--font-display);
-  --font-body: var(--font-body);
+  --font-display: var(--type-display);
+  --font-body: var(--type-body);
 }
 
+@layer base {
 html {
   background: var(--ivory);
   color: var(--ink);
@@ -26,14 +27,14 @@ html {
 }
 
 body {
-  font-family: var(--font-body);
+  font-family: var(--type-body);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, .font-display {
-  font-family: var(--font-display);
+  font-family: var(--type-display);
   line-height: var(--lh-head);
   font-weight: 600;
   letter-spacing: -0.01em;
@@ -48,6 +49,9 @@ html[lang="ta"] h1, html[lang="ta"] h2, html[lang="ta"] h3 { letter-spacing: 0; 
 
 ::selection { background: var(--board); }
 
+}
+
+@layer components {
 /* ---------- Buttons ---------- */
 .btn {
   display: inline-flex;
@@ -103,6 +107,8 @@ html[lang="ta"] h1, html[lang="ta"] h2, html[lang="ta"] h3 { letter-spacing: 0; 
   background-size: 28px 28px;
 }
 
+}
+
 /* ---------- Intro (progressive enhancement) ----------
    With JS and motion allowed, an inline script adds html.motion before paint, so
    intro elements start hidden. GSAP adds html.intro-ready as it takes over. If
@@ -117,4 +123,10 @@ html.motion:not(.intro-ready) [data-intro] {
 
 .sr-only-focusable:not(:focus) {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
+
+/* A visually hidden file input keeps a visible focus ring on its button-styled label. */
+input.sr-only:focus-visible + label {
+  outline: 3px solid var(--rupee);
+  outline-offset: 3px;
 }

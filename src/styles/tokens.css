@@ -33,8 +33,8 @@
 
 /* Tamil: serif headlines, sans UI, generous line-height so glyphs never clip. */
 html[lang="ta"] {
-  --font-display: var(--font-serif-ta), var(--font-fraunces), Georgia, serif;
-  --font-body: var(--font-sans-ta), var(--font-manrope), system-ui, sans-serif;
+  --type-display: var(--font-serif-ta), var(--font-fraunces), Georgia, serif;
+  --type-body: var(--font-sans-ta), var(--font-manrope), system-ui, sans-serif;
   --lh-body: 1.7;
   --lh-head: 1.6;
   --fs-h1: 34px;
@@ -45,8 +45,8 @@ html[lang="ta"] {
 
 /* English: Fraunces headlines, Manrope UI. Tamil fonts follow for typed Tamil. */
 html[lang="en"] {
-  --font-display: var(--font-fraunces), var(--font-serif-ta), Georgia, serif;
-  --font-body: var(--font-manrope), var(--font-sans-ta), system-ui, sans-serif;
+  --type-display: var(--font-fraunces), var(--font-serif-ta), Georgia, serif;
+  --type-body: var(--font-manrope), var(--font-sans-ta), system-ui, sans-serif;
   --lh-body: 1.55;
   --lh-head: 1.12;
 }
