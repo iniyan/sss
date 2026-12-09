@@ -1,22 +1,24 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { useLang } from "./LangProvider";
-import { Chips } from "./Chips";
-import { MagneticButton } from "./MagneticButton";
-import { fmt, SCAM_TYPES, type ScamType } from "@/lib/i18n";
+import { fmt, SCAM_TYPES, type Dict, type ScamType } from "@/lib/i18n";
+import { snap } from "@/lib/motion";
 import type { Draft } from "@/lib/draft";
 
-export type SubmitError =
-  | "network"
-  | "save_failed"
-  | "turnstile"
-  | "rate_limited"
-  | "too_fast"
-  | "too_large"
-  | "invalid";
+export type SubmitError = "network" | "save_failed" | "turnstile" | "rate_limited" | "too_fast" | "too_large" | "invalid";
+
+const ERROR_KEY: Record<SubmitError, keyof Dict> = {
+  network: "errNetwork",
+  save_failed: "errSave",
+  turnstile: "errTurnstile",
+  rate_limited: "errRate",
+  too_fast: "errFast",
+  too_large: "errLarge",
+  invalid: "errInvalid",
+};
 
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY || "";
 
@@ -30,6 +32,7 @@ export function SendStep({
   sending,
   progress,
   error,
+  shake,
 }: {
   draft: Draft;
   onChange: (p: Patch) => void;
@@ -39,16 +42,27 @@ export function SendStep({
   sending: boolean;
   progress: number | null;
   error: SubmitError | null;
+  shake: (el: Element | null) => void;
 }) {
   const { lang, d } = useLang();
   const ts = useRef<TurnstileInstance>(null);
+  const sendBtn = useRef<HTMLButtonElement>(null);
   const [token, setToken] = useState<string>(SITE_KEY ? "" : "dev-no-turnstile");
   const [consentError, setConsentError] = useState(false);
+  // The widget failed to load or run (blocked script, in-app browser…): say so and
+  // let the person retry instead of leaving Send disabled on "verifying".
+  const [tsFailed, setTsFailed] = useState(false);
 
   const submit = async () => {
     if (!draft.consentContact) {
       setConsentError(true);
-      document.getElementById("consent-contact")?.focus();
+      shake(sendBtn.current);
+      document.getElementById("c1")?.focus();
+      return;
+    }
+    if (tsFailed) {
+      setTsFailed(false);
+      ts.current?.reset();
       return;
     }
     if (!token) return;
@@ -59,130 +73,118 @@ export function SendStep({
     }
   };
 
-  const waitingForCheck = !!SITE_KEY && !token;
+  // If the script is blocked outright no callback ever fires: give up after 30 s.
+  useEffect(() => {
+    if (!SITE_KEY || token || tsFailed) return;
+    const t = setTimeout(() => setTsFailed(true), 30_000);
+    return () => clearTimeout(t);
+  }, [token, tsFailed]);
+
+  const waiting = !!SITE_KEY && !token && !tsFailed;
   const label = sending
     ? progress !== null && progress < 100
-      ? fmt(d.send.uploading, { p: progress })
-      : d.send.sending
-    : error
-      ? d.send.retry
-      : d.send.submit;
+      ? fmt(d.uploading, { p: progress })
+      : d.sending
+    : error || tsFailed
+      ? d.retry
+      : waiting
+        ? d.verifying
+        : d.send;
+  const message = consentError ? d.e3 : tsFailed ? d.errTurnstile : error ? (d[ERROR_KEY[error]] as string) : "";
 
   return (
     <div>
-      <h2 className="text-[length:var(--fs-h2)]" tabIndex={-1} data-step-heading>
-        {d.send.title}
-      </h2>
-
-      <div className="mt-5 grid gap-6">
-        <Chips<ScamType>
-          id="scam-label"
-          label={d.send.scamType}
-          value={draft.scamType}
-          onChange={(v) => onChange({ scamType: v })}
-          options={SCAM_TYPES.map((s) => ({ value: s, label: d.send.scamTypes[s] }))}
-        />
-
-        <div className="grid gap-3">
-          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-line bg-paper p-4">
-            <input
-              id="consent-contact"
-              type="checkbox"
-              className="mt-1 h-6 w-6 shrink-0 accent-[var(--rupee)]"
-              checked={draft.consentContact}
-              aria-invalid={consentError || undefined}
-              aria-describedby={consentError ? "consent-error" : undefined}
-              onChange={(e) => {
-                onChange({ consentContact: e.target.checked });
-                if (e.target.checked) setConsentError(false);
-              }}
-            />
-            <span>
-              {d.send.consentContact}{" "}
-              <span className="text-[13px] font-bold uppercase tracking-[0.06em] text-alert">({d.send.required})</span>
-            </span>
-          </label>
-          {consentError && (
-            <p id="consent-error" role="alert" className="error-text -mt-1">
-              {d.send.consentNeeded}
-            </p>
-          )}
-          <label className="flex cursor-pointer items-start gap-3 rounded-[var(--radius)] border border-line bg-paper p-4">
-            <input
-              type="checkbox"
-              className="mt-1 h-6 w-6 shrink-0 accent-[var(--rupee)]"
-              checked={draft.consentPromo}
-              onChange={(e) => onChange({ consentPromo: e.target.checked })}
-            />
-            <span>{d.send.consentPromo}</span>
-          </label>
-          <p className="help flex gap-4">
-            <Link href="/terms" target="_blank" className="underline underline-offset-4">
-              {d.send.terms}
-            </Link>
-            <Link href="/privacy" target="_blank" className="underline underline-offset-4">
-              {d.send.privacy}
-            </Link>
-          </p>
+      <div className="field">
+        <div className="lbl" id="type-l">
+          {d.typeL}
         </div>
+        <div className="chips" role="group" aria-labelledby="type-l">
+          {SCAM_TYPES.map((id, i) => {
+            const on = draft.scamType === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                className="chip"
+                aria-pressed={on}
+                onClick={(e) => {
+                  onChange({ scamType: on ? "" : (id as ScamType) });
+                  if (!on) snap(e.currentTarget);
+                }}
+              >
+                {d.types[i]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
 
+      <label className="check">
+        <input
+          type="checkbox"
+          id="c1"
+          checked={draft.consentContact}
+          aria-invalid={consentError || undefined}
+          onChange={(e) => {
+            onChange({ consentContact: e.target.checked });
+            if (e.target.checked) setConsentError(false);
+          }}
+        />
+        <span>{d.c1}</span>
+      </label>
+      <label className="check">
+        <input type="checkbox" id="c2" checked={draft.consentPromo} onChange={(e) => onChange({ consentPromo: e.target.checked })} />
+        <span>{d.c2}</span>
+      </label>
+      <p className="hint">
+        <Link href="/terms" target="_blank" className="underline underline-offset-4">
+          {d.terms}
+        </Link>{" "}
+        ·{" "}
+        <Link href="/privacy" target="_blank" className="underline underline-offset-4">
+          {d.privacy}
+        </Link>
+      </p>
+
+      {/* The real Turnstile widget, in the prototype's "verified" spot. Managed mode:
+          most people never see a challenge. */}
+      <div className="ts">
         {SITE_KEY && (
-          <div className="min-h-0">
-            <Turnstile
-              ref={ts}
-              siteKey={SITE_KEY}
-              onSuccess={setToken}
-              onExpire={() => setToken("")}
-              onError={() => setToken("")}
-              options={{ language: lang, appearance: "interaction-only", size: "flexible", theme: "light" }}
-            />
-          </div>
+          <Turnstile
+            ref={ts}
+            siteKey={SITE_KEY}
+            onSuccess={(t) => {
+              setTsFailed(false);
+              setToken(t);
+            }}
+            onExpire={() => setToken("")}
+            onError={() => {
+              setToken("");
+              setTsFailed(true);
+            }}
+            onUnsupported={() => setTsFailed(true)}
+            onTimeout={() => setTsFailed(true)}
+            options={{ language: lang, appearance: "interaction-only", size: "flexible", theme: "light" }}
+          />
         )}
       </div>
 
-      {error && (
-        <p role="alert" className="mt-5 rounded-[var(--radius-sm)] border-2 border-alert/50 bg-paper px-4 py-3 font-semibold text-alert">
-          {d.send.errors[error]}
-        </p>
-      )}
-
+      <div className="err" role="alert">
+        {message}
+      </div>
       {sending && progress !== null && (
-        <div
-          className="mt-5 h-2 overflow-hidden rounded-full bg-board"
-          role="progressbar"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress}
-          aria-label={fmt(d.send.uploading, { p: progress })}
-        >
-          <div className="h-full bg-rupee" style={{ width: `${progress}%` }} />
+        <div className="bar" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress} aria-label={fmt(d.uploading, { p: progress })}>
+          <i style={{ width: `${progress}%` }} />
         </div>
       )}
-
-      <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <button type="button" onClick={onBack} disabled={sending} className="btn btn-ghost">
-          <span aria-hidden="true">←</span> {d.steps.back}
+      <div className="nav">
+        <button type="button" className="back" onClick={onBack} disabled={sending}>
+          ← <span>{d.back}</span>
         </button>
-        <MagneticButton
-          type="button"
-          onClick={submit}
-          disabled={sending || waitingForCheck}
-          aria-busy={sending}
-          className="btn btn-primary min-h-[60px] text-[18px] sm:min-w-[260px]"
-        >
-          {sending && (
-            <span aria-hidden="true" className="inline-block text-[20px] leading-none motion-safe:animate-spin">
-              ♞
-            </span>
-          )}
-          {label}
-        </MagneticButton>
+        <button ref={sendBtn} type="button" className="btn pri mag" onClick={submit} disabled={sending || waiting} aria-busy={sending}>
+          <span>{label}</span>
+        </button>
       </div>
-      {waitingForCheck && !sending && (
-        <p className="help mt-2 text-right" aria-live="polite">
-          {d.send.verifying}
-        </p>
-      )}
     </div>
   );
 }

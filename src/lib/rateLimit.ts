@@ -1,7 +1,9 @@
+import "server-only";
+
 /**
  * Per-IP rate limit: 5 submissions per hour. In-memory (per serverless instance),
- * backed by a second check in Apps Script (CacheService) that is shared across
- * instances. Only a salted SHA-256 of the IP is kept; raw IPs are never stored.
+ * backed by the shared check in Code.gs (CacheService), which gets the same salted
+ * hash as `ip_hash`. Turnstile and the honeypot are the main spam defence. Only a salted SHA-256 of the IP is kept; raw IPs are never stored.
  */
 import { createHash } from "node:crypto";
 

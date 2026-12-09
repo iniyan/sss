@@ -9,9 +9,9 @@ export const MAX_TEXT = 5000;
 export const MIN_TEXT = 30;
 /** Soft target for "story_completed" and the "Add a bit more?" hint. */
 export const GOOD_TEXT = 80;
-export const MAX_AUDIO_BYTES = 4 * 1024 * 1024;
+export const MAX_AUDIO_BYTES = 4_000_000;
 /** Vercel's default function body limit is 4.5 MB; leave room for the other fields. */
-export const MAX_BODY_BYTES = 4.4 * 1024 * 1024;
+export const MAX_BODY_BYTES = 4_400_000;
 export const MAX_RECORD_SECONDS = 180;
 export const MIN_RECORD_SECONDS = 10;
 export const MAX_AUDIO_SECONDS = 200;

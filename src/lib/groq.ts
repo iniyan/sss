@@ -1,3 +1,5 @@
+import "server-only";
+
 /**
  * Groq Speech-to-Text (OpenAI-compatible) via plain fetch.
  * whisper-large-v3 for both transcription (original language) and translation (→ English).

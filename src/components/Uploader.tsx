@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLang } from "./LangProvider";
 import { formatBytes, formatClock, type AudioTake } from "@/lib/audio";
 import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, resolveAudioType, sniffAudio, UPLOAD_ACCEPT } from "@/lib/validation";
 import { trackOnce } from "@/lib/analytics";
+import { toast } from "@/lib/toast";
 
 /** Read the duration with an <audio> element. Resolves null when the browser can't
  *  decode it (e.g. .opus on iOS Safari); the server then decides. */
@@ -31,51 +32,39 @@ function readDuration(url: string): Promise<number | null> {
   });
 }
 
-export function Uploader({ initial, onUse }: { initial: AudioTake | null; onUse: (t: AudioTake) => void }) {
+/** "Attachment" mode: pick a WhatsApp voice note or other audio file. */
+export function Uploader({ take, onTake }: { take: AudioTake | null; onTake: (t: AudioTake | null) => void }) {
   const { d } = useLang();
-  const input = useRef<HTMLInputElement>(null);
-  const [take, setTake] = useState<AudioTake | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [playable, setPlayable] = useState(true);
-  const handedOver = useRef<AudioTake | null>(initial);
-  const takeRef = useRef(take);
-
-  useEffect(() => {
-    takeRef.current = take;
-  }, [take]);
-  useEffect(
-    () => () => {
-      const t = takeRef.current;
-      if (t && t !== handedOver.current) URL.revokeObjectURL(t.url);
-    },
-    [],
-  );
 
   const pick = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
     trackOnce("story_started", { mode: "upload" });
+    if (file.size > MAX_AUDIO_BYTES) {
+      toast(d.upBig);
+      return setError(d.upBig);
+    }
     const type = resolveAudioType(file.name, file.type);
-    if (!type) return setError(d.uploader.badType);
-    if (file.size > MAX_AUDIO_BYTES) return setError(d.uploader.tooBig);
+    if (!type) return setError(d.upBad);
     setBusy(true);
     // Same magic-byte check as the server, so a renamed non-audio file fails here, clearly.
     const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
     if (!sniffAudio(head)) {
       setBusy(false);
-      return setError(d.uploader.badType);
+      return setError(d.upBad);
     }
     const url = URL.createObjectURL(file);
     const seconds = await readDuration(url);
     setBusy(false);
     if (seconds !== null && seconds > MAX_AUDIO_SECONDS) {
       URL.revokeObjectURL(url);
-      return setError(d.uploader.tooLong);
+      return setError(d.upLong);
     }
-    if (take && take !== handedOver.current) URL.revokeObjectURL(take.url);
     setPlayable(seconds !== null);
-    setTake({
+    onTake({
       blob: file,
       url,
       mimeType: type.mime,
@@ -84,61 +73,39 @@ export function Uploader({ initial, onUse }: { initial: AudioTake | null; onUse:
       source: "upload",
       name: file.name,
     });
+    trackOnce("story_completed", { mode: "upload" });
   };
 
   return (
-    <div className="rounded-[var(--radius)] border border-line bg-paper p-5">
-      <p className="font-display text-[20px] font-semibold">{d.uploader.title}</p>
-      <p id="upload-help" className="help mt-1">
-        {d.uploader.help}
-      </p>
-
+    <div aria-busy={busy}>
       <input
-        ref={input}
-        id="upload-input"
+        id="fileIn"
         type="file"
         accept={UPLOAD_ACCEPT}
         className="sr-only"
-        aria-describedby="upload-help"
         onChange={(e) => {
           void pick(e.target.files?.[0]);
           e.target.value = ""; // allow choosing the same file again
         }}
       />
-      <label
-        htmlFor="upload-input"
-        className={`btn mt-4 w-full cursor-pointer ${take ? "btn-ghost" : "btn-ink"} ${busy ? "opacity-60" : ""}`}
-      >
-        <span aria-hidden="true">📎</span> {take ? d.uploader.change : d.uploader.choose}
+      <label htmlFor="fileIn" className={`drop${take ? " on" : ""}`}>
+        <b>{d.upB}</b>
+        <span>{d.upS}</span>
       </label>
-
       {error && (
-        <p role="alert" className="error-text mt-3">
+        <p className="err" role="alert">
           {error}
         </p>
       )}
-
       {take && (
-        <div className="mt-4">
-          <p className="label break-all">
-            {take.name} · {formatBytes(take.blob.size)}
-            {take.seconds !== null && <> · {formatClock(take.seconds)}</>}
-          </p>
+        <div className="file">
+          🎧 {take.name} · {formatBytes(take.blob.size)}
+          {take.seconds !== null && <> · {formatClock(take.seconds)}</>}
           {playable ? (
-            <audio controls src={take.url} className="w-full" preload="metadata" onError={() => setPlayable(false)} />
+            <audio controls src={take.url} preload="metadata" onError={() => setPlayable(false)} />
           ) : (
-            <p className="help">{d.uploader.noPreview}</p>
+            <p className="hint">{d.upNoPlay}</p>
           )}
-          <button
-            type="button"
-            className="btn btn-primary mt-4 w-full"
-            onClick={() => {
-              handedOver.current = take;
-              onUse(take);
-            }}
-          >
-            {d.uploader.useThis} <span aria-hidden="true">→</span>
-          </button>
         </div>
       )}
     </div>

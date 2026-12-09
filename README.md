@@ -5,7 +5,10 @@ Campaign site for the *Sathuranga Vettai* sequel (Aspire Ubuntu Films × H. Vino
 voice note, in Tamil or English. Every story goes to a Google Sheet; voice notes go
 to a private Google Drive folder and are transcribed for free with Groq Whisper.
 
-`PRD-Share-Your-Scam-Story.md` is the source of truth for scope, copy and design.
+`PRD-Share-Your-Scam-Story.md` is the source of truth for scope, data, backend,
+validation and security. **`design/reference.html`** (the client-approved prototype)
+is the source of truth for look, layout, copy and motion; `design/HANDOFF.md` has
+the brief. Open the prototype in a browser next to the app to compare.
 
 **Stack:** Next.js 16 (App Router, TypeScript) on Vercel · Tailwind CSS 4 · GSAP ·
 Cloudflare Turnstile · Groq Speech-to-Text · Google Apps Script (Sheet + Drive) ·
@@ -27,7 +30,8 @@ npm run dev          # http://localhost:3000
 ```
 
 With `MOCK_BACKEND=1`, submissions are logged to the terminal and get a fake
-`SSS-XXXX` id. Without Turnstile keys in development, the security check is skipped.
+`SSS-XXXX` id. Without Turnstile keys the security check is skipped (in production
+too, with a warning in the logs, so the first deploy works before Turnstile is set up).
 
 To test the voice recorder on a phone on your Wi-Fi, the page must be served over
 HTTPS (browsers only allow the microphone on `localhost` or HTTPS). Use
@@ -39,7 +43,7 @@ HTTPS (browsers only allow the microphone on `localhost` or HTTPS). Use
 | `npm run build && npm start` | Production build, locally |
 | `npm test` | Unit tests (Vitest): masking, validation, id generator |
 | `npm run typecheck` / `npm run lint` | Types / ESLint |
-| `node scripts/placeholders.mjs` | Recreate any missing placeholder images |
+| `node scripts/placeholders.mjs` | Recreate missing `dialogue-1…3.webp` placeholders (`--hero` adds `hero.webp`) |
 
 ## Environment variables
 
@@ -48,7 +52,7 @@ HTTPS (browsers only allow the microphone on `localhost` or HTTPS). Use
 | `GROQ_API_KEY` | server | <https://console.groq.com/keys>. Free tier, no card. Check the Limits page before launch. |
 | `APPS_SCRIPT_URL` | server | The Apps Script web app `/exec` URL |
 | `APPS_SCRIPT_SECRET` | server | Long random string (`openssl rand -hex 32`); same value as `SECRET` in Apps Script |
-| `TURNSTILE_SECRET_KEY` | server | Cloudflare Turnstile secret. **Required in production**: without it every submit is rejected. |
+| `TURNSTILE_SECRET_KEY` | server | Cloudflare Turnstile secret. Optional: while unset the check is skipped (honeypot, timing and rate limit still apply). Set it before launch. |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | browser | Turnstile site key |
 | `NEXT_PUBLIC_SITE_URL` | browser | `https://shareyourscamstory.com` (used in share links and metadata) |
 | `NEXT_PUBLIC_PRIZE_LINE_TA` / `_EN` | browser | Prize line in the hero. Falls back to the dictionary copy. |
@@ -109,16 +113,20 @@ to 50 s for Groq: the story is already safe in the Sheet at that point.
 
 ```
 src/app/            layout (fonts, <html lang>, analytics), page, privacy, terms, api/submit, api/count
-src/components/     Campaign (flow state), Hero, StepIndicator, StoryStep, Recorder, Uploader,
-                    DetailsStep, SendStep, ThankYou, LangToggle, SafetyStrip, Chips, Toggle, MagneticButton
+src/components/     Campaign (flow state + form panel), Hero (+ notifications, sequel band), Tiles,
+                    StoryStep, Recorder, Uploader, DetailsStep, SendStep, ThankYou, BelowFold
+                    (how it works, dialogues, FAQ), SiteHeader, SiteFooter, Motion, Toast
+src/content/        dialogues.ts (the dialogue cards)
 src/lib/            i18n (all UI strings, ta + en), validation (shared zod), mask, id, groq,
                     appsScript, turnstile, rateLimit, analytics, draft, motion, legal
-src/styles/tokens.css   design tokens (PRD §12)
+src/styles/tokens.css   design tokens (from design/reference.html :root)
+src/app/globals.css     component styles ported from the prototype, plus the CSS intro animation
 apps-script/        Code.gs + setup guide
 ```
 
-- **Copy:** every UI string is in `src/lib/i18n.ts`. Prize/terms facts waiting on the client are in `src/lib/legal.ts` (shown as "to be confirmed").
-- **Images:** replace the placeholders, keep the names: `public/images/hero.webp` (4:5, ~1200×1500) and `public/images/dialogue-1.webp` … `dialogue-3.webp` (4:5, ~1080×1350).
+- **Copy:** every UI string is in `src/lib/i18n.ts`. The blocks marked "from design/reference.html" are the prototype's `T` object word for word: don't rewrite them. Prize/terms facts waiting on the client are in `src/lib/legal.ts` (shown as "to be confirmed").
+- **Dialogue cards:** edit `src/content/dialogues.ts` (`{ ta, en, image?, width?, height? }`), images in `public/images/`. A card with an image shows the image whole (its words are the alt text); a card without one shows the quote as text.
+- **Motion:** the page-load intro (tiles, notifications, stamps) is CSS keyframes in `globals.css` so it starts at first paint and keeps LCP fast; GSAP handles everything after hydration (tile hover, language flip, scroll reveals, magnetic buttons, steps, chip snap, recorder, chess-piece burst). All of it is off under reduced motion.
 
 ## Test matrix
 

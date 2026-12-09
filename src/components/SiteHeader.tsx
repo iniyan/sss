@@ -2,33 +2,47 @@
 
 import Link from "next/link";
 import { useLang } from "./LangProvider";
-import { LangToggle } from "./LangToggle";
+import type { Lang } from "@/lib/i18n";
+
+const LANGS: { value: Lang; label: string; title: string }[] = [
+  { value: "ta", label: "தமிழ்", title: "தமிழ்" },
+  { value: "en", label: "EN", title: "English" },
+];
 
 export function SiteHeader() {
-  const { d } = useLang();
+  const { lang, setLang, d } = useLang();
   return (
-    <header className="relative z-10">
-      <Link href="/#share" className="sr-only-focusable btn btn-ink absolute left-3 top-3">
-        {d.header.skip}
+    <header className="top">
+      <Link href="/#share" className="skip">
+        {d.skip}
       </Link>
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="grid h-10 w-10 place-items-center rounded-md bg-ink text-[22px] leading-none text-ivory"
-          >
-            ♞
+      <div className="wrap">
+        <Link className="logo" href="/">
+          <span className="mk" aria-hidden="true">
+            <i />
+            <i />
+            <i />
+            <i />
           </span>
-          <span className="flex flex-col leading-tight">
-            <span className="font-display text-[19px] font-bold" style={{ lineHeight: 1.2 }}>
-              #SSS
-            </span>
-            <span className="whitespace-nowrap text-[11px] font-semibold uppercase tracking-[0.06em] text-muted" lang="en">
-              {d.header.brand}
-            </span>
+          <span>
+            <b>#SSS</b>
+            <small>{d.brandSub}</small>
           </span>
         </Link>
-        <LangToggle />
+        <div className="lang" role="group" aria-label={d.langLabel}>
+          {LANGS.map((o) => (
+            <button
+              key={o.value}
+              type="button"
+              lang={o.value}
+              title={o.title}
+              aria-pressed={lang === o.value}
+              onClick={() => setLang(o.value)}
+            >
+              {o.label}
+            </button>
+          ))}
+        </div>
       </div>
     </header>
   );

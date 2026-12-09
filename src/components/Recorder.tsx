@@ -2,17 +2,23 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLang } from "./LangProvider";
-import { fmt } from "@/lib/i18n";
 import { formatClock, type AudioTake } from "@/lib/audio";
 import { MAX_RECORD_SECONDS, MIN_RECORD_SECONDS } from "@/lib/validation";
 import { track, trackOnce } from "@/lib/analytics";
 import { gsap, motionOK } from "@/lib/motion";
+import { toast } from "@/lib/toast";
 
 type State = "idle" | "requesting" | "recording" | "paused" | "recorded" | "denied" | "unsupported" | "error";
 
-const BARS = 28;
-const PROMPT_EVERY = 20;
+const BARS = 32;
+const CUE_EVERY = 20; // seconds
+const CANVAS_W = 840;
+const CANVAS_H = 112;
 const MIME_CANDIDATES = ["audio/webm;codecs=opus", "audio/mp4", "audio/webm"];
+const INK = "#0d0d0d";
+const PARCH_2 = "#b99d62";
+const MUTED = "#5f5a52";
+const LINE = "#cfc9bd";
 
 function pickMime(): string {
   if (typeof MediaRecorder === "undefined" || typeof MediaRecorder.isTypeSupported !== "function") return "";
@@ -20,32 +26,31 @@ function pickMime(): string {
 }
 
 function canRecord(): boolean {
-  return (
-    typeof window !== "undefined" &&
-    !!navigator.mediaDevices?.getUserMedia &&
-    typeof window.MediaRecorder !== "undefined"
-  );
+  return typeof window !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof window.MediaRecorder !== "undefined";
 }
 
 type WebkitWindow = Window & { webkitAudioContext?: typeof AudioContext };
 
+/**
+ * Voice recorder, as in the prototype: tap to start, tap to stop (10 s minimum),
+ * pause/resume, auto-stop at 3:00, playback, two-tap "Re-record" (no browser
+ * dialogs), a live 32-bar waveform and a rotating prompt every 20 s.
+ * The take is handed up as soon as it exists; "Next" decides whether to go on.
+ */
 export function Recorder({
-  initial,
-  onUse,
-  onDiscard,
+  take,
+  onTake,
   onSwitch,
 }: {
-  initial: AudioTake | null;
-  onUse: (take: AudioTake) => void;
-  onDiscard: () => void;
+  take: AudioTake | null;
+  onTake: (t: AudioTake | null) => void;
   onSwitch: (mode: "write" | "upload") => void;
 }) {
   const { d } = useLang();
-  const [state, setState] = useState<State>(initial ? "recorded" : "idle");
-  const [elapsed, setElapsed] = useState(initial?.seconds ?? 0);
-  const [take, setTake] = useState<AudioTake | null>(initial);
-  const [notice, setNotice] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [state, setState] = useState<State>(take ? "recorded" : "idle");
+  const [elapsed, setElapsed] = useState(take?.seconds ?? 0);
+  const [note, setNote] = useState<string | null>(null);
+  const [asking, setAsking] = useState(false);
 
   const streamRef = useRef<MediaStream | null>(null);
   const recRef = useRef<MediaRecorder | null>(null);
@@ -54,23 +59,59 @@ export function Recorder({
   const analyser = useRef<AnalyserNode | null>(null);
   const raf = useRef<number | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const ring = useRef<HTMLSpanElement>(null);
-  const promptCard = useRef<HTMLDivElement>(null);
+  const status = useRef<HTMLDivElement>(null);
+  const cue = useRef<HTMLDivElement>(null);
+  const btn = useRef<HTMLButtonElement>(null);
   const accum = useRef(0); // ms recorded before the current segment
   const segStart = useRef(0);
-  const live = useRef(false); // true while actually capturing (not paused)
+  const live = useRef(false); // capturing right now (not paused)
   const autoStopped = useRef(false);
-  const handedOver = useRef<AudioTake | null>(initial); // the take the parent owns
+  const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clock = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- capability check needs the browser
-    if (!initial && !canRecord()) setState("unsupported");
-  }, [initial]);
+    if (!take && !canRecord()) setState("unsupported");
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, on mount
+  }, []);
+
+  const drawIdle = useCallback(() => {
+    const g = canvas.current?.getContext("2d");
+    if (!g) return;
+    g.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    const w = CANVAS_W / BARS;
+    g.fillStyle = LINE;
+    for (let i = 0; i < BARS; i++) {
+      const h = 6 + Math.sin(i * 0.6) * 3;
+      g.fillRect(i * w + w * 0.25, (CANVAS_H - h) / 2, w * 0.5, h);
+    }
+  }, []);
+
+  useEffect(() => drawIdle(), [drawIdle]);
+
+  const draw = useCallback(() => {
+    const g = canvas.current?.getContext("2d");
+    const an = analyser.current;
+    if (!g) return;
+    const data = new Uint8Array(an?.frequencyBinCount ?? 0);
+    if (an && live.current) an.getByteFrequencyData(data);
+    g.clearRect(0, 0, CANVAS_W, CANVAS_H);
+    const w = CANVAS_W / BARS;
+    for (let i = 0; i < BARS; i++) {
+      const v = data.length ? data[Math.floor((i * data.length) / BARS / 1.6)] / 255 : 0;
+      const h = Math.max(6, v * CANVAS_H * 0.95);
+      g.fillStyle = live.current ? (i % 2 ? PARCH_2 : INK) : MUTED;
+      g.fillRect(i * w + w * 0.25, (CANVAS_H - h) / 2, w * 0.5, h);
+    }
+  }, []);
 
   /** Turn the mic off (so the browser's recording indicator goes away) and stop drawing. */
   const release = useCallback(() => {
     if (raf.current) cancelAnimationFrame(raf.current);
     raf.current = null;
+    if (clock.current) clearInterval(clock.current);
+    clock.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     analyser.current = null;
@@ -79,40 +120,7 @@ export function Recorder({
     if (ctx && ctx.state !== "closed") ctx.close().catch(() => {});
   }, []);
 
-  const seconds = useCallback(
-    () => (accum.current + (live.current ? performance.now() - segStart.current : 0)) / 1000,
-    [],
-  );
-
-  const draw = useCallback(() => {
-    const c = canvas.current;
-    if (!c) return;
-    const g = c.getContext("2d");
-    if (!g) return;
-    const dpr = window.devicePixelRatio || 1;
-    const w = c.clientWidth;
-    const h = c.clientHeight;
-    if (c.width !== w * dpr) {
-      c.width = w * dpr;
-      c.height = h * dpr;
-    }
-    g.setTransform(dpr, 0, 0, dpr, 0, 0);
-    g.clearRect(0, 0, w, h);
-    const data = new Uint8Array(analyser.current?.frequencyBinCount ?? 0);
-    if (analyser.current && live.current) analyser.current.getByteFrequencyData(data);
-    const gap = 3;
-    const bw = (w - gap * (BARS - 1)) / BARS;
-    // Voice energy sits in the lower bins; spread those across the bars.
-    const usable = Math.max(1, Math.floor(data.length * 0.6));
-    g.fillStyle = live.current ? "#C8372D" : "#6B655B";
-    for (let i = 0; i < BARS; i++) {
-      const v = data.length ? data[Math.floor((i / BARS) * usable)] / 255 : 0;
-      const bh = Math.max(4, v * h);
-      g.beginPath();
-      g.roundRect(i * (bw + gap), (h - bh) / 2, bw, bh, bw / 2);
-      g.fill();
-    }
-  }, []);
+  const seconds = useCallback(() => (accum.current + (live.current ? performance.now() - segStart.current : 0)) / 1000, []);
 
   const finish = useCallback(() => {
     const rec = recRef.current;
@@ -123,34 +131,43 @@ export function Recorder({
     chunks.current = [];
     recRef.current = null;
     const secs = Math.round(accum.current / 100) / 10;
-    const t: AudioTake = {
-      blob,
-      url: URL.createObjectURL(blob),
-      mimeType,
-      ext,
-      seconds: secs,
-      source: "voice",
-      name: `recording.${ext}`,
-    };
-    setTake(t);
+    onTake({ blob, url: URL.createObjectURL(blob), mimeType, ext, seconds: secs, source: "voice", name: `recording.${ext}` });
     setElapsed(secs);
     setState("recorded");
-    if (autoStopped.current) setNotice(d.recorder.autoStopped);
+    drawIdle();
+    track("story_completed", { mode: "voice", secs: Math.round(secs) });
+    if (autoStopped.current) toast(d.recMax);
     autoStopped.current = false;
-  }, [d.recorder.autoStopped]);
+  }, [d.recMax, drawIdle, onTake]);
 
-  const stop = useCallback(() => {
+  const stopNow = useCallback(() => {
     const rec = recRef.current;
     if (!rec) return;
     if (live.current) accum.current += performance.now() - segStart.current;
+    accum.current = Math.min(accum.current, MAX_RECORD_SECONDS * 1000);
     live.current = false;
     if (rec.state !== "inactive") rec.stop(); // → onstop → finish()
     release();
   }, [release]);
 
+  const shake = (el: Element | null) => {
+    if (el && motionOK()) gsap.fromTo(el, { x: -6 }, { x: 0, duration: 0.4, ease: "elastic.out(1,.3)" });
+  };
+
+  /** Tap to stop: refuse under 10 s, with a nudge. */
+  const stop = () => {
+    if (seconds() < MIN_RECORD_SECONDS) {
+      setNote(d.recMin);
+      shake(status.current);
+      return;
+    }
+    setNote(null);
+    stopNow();
+  };
+
   const start = useCallback(async () => {
     if (!canRecord()) return setState("unsupported");
-    setNotice(null);
+    setNote(null);
     setState("requesting");
     // Create the AudioContext inside the tap (iOS needs a user gesture for it).
     let ctx: AudioContext | null = null;
@@ -162,9 +179,7 @@ export function Recorder({
     }
     let stream: MediaStream;
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: { echoCancellation: true, noiseSuppression: true },
-      });
+      stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
     } catch (e) {
       ctx?.close().catch(() => {});
       const name = (e as DOMException)?.name;
@@ -176,10 +191,18 @@ export function Recorder({
       }
       return;
     }
+    // The recorder may have unmounted while the permission prompt was open
+    // (e.g. the person switched to Write): never leave that mic running.
+    if (!mounted.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      ctx?.close().catch(() => {});
+      return;
+    }
     streamRef.current = stream;
     const mime = pickMime();
     let rec: MediaRecorder;
     try {
+      // 32 kbps keeps a 3-minute take around 0.7 MB, far under the 4 MB cap.
       rec = new MediaRecorder(stream, mime ? { mimeType: mime, audioBitsPerSecond: 32000 } : { audioBitsPerSecond: 32000 });
     } catch {
       ctx?.close().catch(() => {});
@@ -195,11 +218,9 @@ export function Recorder({
     rec.onstop = finish;
     if (ctx) {
       try {
-        const src = ctx.createMediaStreamSource(stream);
         const an = ctx.createAnalyser();
-        an.fftSize = 128;
-        an.smoothingTimeConstant = 0.75;
-        src.connect(an);
+        an.fftSize = 256;
+        ctx.createMediaStreamSource(stream).connect(an);
         analyser.current = an;
         ctxRef.current = ctx;
         ctx.resume().catch(() => {});
@@ -210,86 +231,83 @@ export function Recorder({
     accum.current = 0;
     segStart.current = performance.now();
     live.current = true;
-    rec.start();
+    rec.start(1000);
     setElapsed(0);
     setState("recording");
     trackOnce("story_started", { mode: "voice" });
-    // Timer + waveform. Keeps running while paused (bars go flat, time holds).
-    const tick = () => {
+    // Clock on an interval: unlike requestAnimationFrame it keeps running in a
+    // background tab, so the 3:00 auto-stop always fires. Holds while paused.
+    clock.current = setInterval(() => {
       const s = seconds();
-      setElapsed((prev) => (Math.floor(prev * 10) === Math.floor(s * 10) ? prev : s));
-      draw();
+      setElapsed((prev) => (Math.floor(prev) === Math.floor(s) ? prev : Math.min(s, MAX_RECORD_SECONDS)));
       if (s >= MAX_RECORD_SECONDS) {
         autoStopped.current = true;
-        stop();
-        return;
+        stopNow();
       }
-      raf.current = requestAnimationFrame(tick);
+    }, 250);
+    // Waveform only while visible.
+    const paint = () => {
+      draw();
+      raf.current = requestAnimationFrame(paint);
     };
-    raf.current = requestAnimationFrame(tick);
-  }, [draw, finish, release, seconds, stop]);
+    raf.current = requestAnimationFrame(paint);
+  }, [draw, finish, release, seconds, stopNow]);
 
-  const pause = () => {
+  const pauseResume = () => {
     const rec = recRef.current;
-    if (!rec || rec.state !== "recording" || typeof rec.pause !== "function") return;
-    rec.pause();
-    accum.current += performance.now() - segStart.current;
-    live.current = false;
-    setState("paused");
-  };
-
-  const resume = () => {
-    const rec = recRef.current;
-    if (!rec || rec.state !== "paused") return;
-    rec.resume();
-    segStart.current = performance.now();
-    live.current = true;
-    setState("recording");
-  };
-
-  const discardAndRestart = () => {
-    setConfirming(false);
-    if (take && take !== handedOver.current) URL.revokeObjectURL(take.url);
-    if (handedOver.current) {
-      handedOver.current = null;
-      onDiscard();
+    if (!rec) return;
+    setNote(null);
+    if (rec.state === "recording" && typeof rec.pause === "function") {
+      rec.pause();
+      accum.current += performance.now() - segStart.current;
+      live.current = false;
+      setState("paused");
+    } else if (rec.state === "paused") {
+      rec.resume();
+      segStart.current = performance.now();
+      live.current = true;
+      setState("recording");
     }
-    setTake(null);
-    void start();
   };
 
-  // Pulse ring while recording.
+  /** Two taps: the first asks (for 4 s), the second deletes the take. */
+  const redo = () => {
+    if (!asking) {
+      setAsking(true);
+      if (askTimer.current) clearTimeout(askTimer.current);
+      askTimer.current = setTimeout(() => setAsking(false), 4000);
+      return;
+    }
+    if (askTimer.current) clearTimeout(askTimer.current);
+    setAsking(false);
+    onTake(null);
+    setElapsed(0);
+    setNote(null);
+    setState("idle");
+  };
+
+  // Breathing record button while idle (GSAP owns its transform).
   useEffect(() => {
-    const el = ring.current;
-    if (!el || state !== "recording" || !motionOK()) return;
-    const tw = gsap.fromTo(el, { scale: 1, opacity: 0.55 }, { scale: 1.45, opacity: 0, duration: 1.3, ease: "power2.out", repeat: -1 });
+    const el = btn.current;
+    if (!el || !motionOK() || state !== "idle") return;
+    const tw = gsap.to(el, { scale: 1.04, yoyo: true, repeat: -1, duration: 1.4, ease: "sine.inOut" });
     return () => {
       tw.kill();
-      gsap.set(el, { clearProps: "transform,opacity" });
+      gsap.set(el, { clearProps: "transform" });
     };
   }, [state]);
 
-  // Rotating guided prompt every 20 s while recording.
-  const promptIndex = Math.floor(elapsed / PROMPT_EVERY) % d.story.prompts.length;
+  // Rotating prompt every 20 s of recording.
+  const cueIndex = Math.floor(elapsed / CUE_EVERY) % d.cues.length;
   useEffect(() => {
-    if (!promptCard.current || !motionOK()) return;
-    gsap.fromTo(promptCard.current, { opacity: 0, y: 8 }, { opacity: 1, y: 0, duration: 0.4, ease: "power2.out" });
-  }, [promptIndex]);
+    if (cue.current && motionOK()) gsap.from(cue.current, { y: 8, opacity: 0, duration: 0.4 });
+  }, [cueIndex]);
 
-  // Auto-hide the notice.
+  // Free the mic on unmount (switching tabs mid-recording keeps nothing).
   useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 8000);
-    return () => clearTimeout(t);
-  }, [notice]);
-
-  // Always free the mic on unmount; drop a take the parent never received.
-  const takeRef = useRef(take);
-  useEffect(() => {
-    takeRef.current = take;
-  }, [take]);
-  useEffect(
-    () => () => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       live.current = false;
       const rec = recRef.current;
       if (rec) {
@@ -297,211 +315,86 @@ export function Recorder({
         if (rec.state !== "inactive") rec.stop();
       }
       release();
-      const t = takeRef.current;
-      if (t && t !== handedOver.current) URL.revokeObjectURL(t.url);
-    },
-    [release],
-  );
+      if (askTimer.current) clearTimeout(askTimer.current);
+    };
+  }, [release]);
 
   const capturing = state === "recording" || state === "paused";
-  const tooShort = take ? (take.seconds ?? 0) < MIN_RECORD_SECONDS : false;
-  const left = Math.ceil(MAX_RECORD_SECONDS - elapsed);
   const statusText =
-    state === "requesting"
-      ? d.recorder.requesting
-      : state === "recording"
-        ? d.recorder.recording
-        : state === "paused"
-          ? d.recorder.paused
-          : state === "recorded"
-            ? d.recorder.recorded
-            : "";
+    note ??
+    (state === "recording" ? d.recLive : state === "paused" ? d.recPaused : state === "recorded" ? d.recDone : state === "idle" ? d.recIdle : "");
 
   if (state === "denied" || state === "unsupported" || state === "error") {
     return (
-      <div className="rounded-[var(--radius)] border-2 border-alert/40 bg-paper p-5" role="alert">
-        {state === "denied" ? (
-          <>
-            <p className="font-bold text-alert">{d.recorder.deniedTitle}</p>
-            <ul className="mt-2 grid gap-2 text-[15px]">
-              <li>{d.recorder.deniedAndroid}</li>
-              <li>{d.recorder.deniedIos}</li>
-            </ul>
-          </>
-        ) : (
-          <p className="font-bold">{state === "unsupported" ? d.recorder.unsupported : d.recorder.micError}</p>
-        )}
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
-          {state !== "unsupported" && (
-            <button type="button" className="btn btn-ghost" onClick={() => void start()}>
-              {d.recorder.tryAgain}
-            </button>
+      <div className="rec">
+        <div className="denied" role="alert">
+          {state === "denied" ? (
+            <>
+              <b>{d.denH}</b>
+              <p>{d.denP}</p>
+            </>
+          ) : (
+            <b>{state === "unsupported" ? d.recUnsupported : d.recError}</b>
           )}
-          <button type="button" className="btn btn-ink" onClick={() => onSwitch("write")}>
-            ✍ {d.recorder.writeInstead}
-          </button>
-          <button type="button" className="btn btn-ink" onClick={() => onSwitch("upload")}>
-            📎 {d.recorder.uploadInstead}
-          </button>
+          <div className="recrow">
+            {state !== "unsupported" && (
+              <button type="button" className="mini" onClick={() => void start()}>
+                {d.tryAgain}
+              </button>
+            )}
+            <button type="button" className="mini" onClick={() => onSwitch("write")}>
+              ✍ {d.writeInstead}
+            </button>
+            <button type="button" className="mini" onClick={() => onSwitch("upload")}>
+              📎 {d.uploadInstead}
+            </button>
+          </div>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="rounded-[var(--radius)] border border-line bg-paper p-5">
-      <p className="sr-only" aria-live="assertive">
+    <div className={`rec${capturing ? " live" : ""}`}>
+      <button
+        ref={btn}
+        type="button"
+        className="recbtn"
+        disabled={state === "requesting"}
+        aria-label={capturing ? d.recStopL : state === "recorded" ? d.recDoneL : d.recStartL}
+        onClick={() => {
+          if (state === "idle") void start();
+          else if (capturing) stop();
+          else if (state === "recorded") toast(d.recDone);
+        }}
+      >
+        <span aria-hidden="true">{capturing ? "■" : "🎙"}</span>
+      </button>
+      <div className="timer">
+        <span>{formatClock(elapsed)}</span> <small>/ {formatClock(MAX_RECORD_SECONDS)}</small>
+      </div>
+      <canvas ref={canvas} className="wave" width={CANVAS_W} height={CANVAS_H} aria-hidden="true" />
+      <div className="st" ref={status} aria-live="polite">
         {statusText}
-      </p>
-
-      {notice && (
-        <p role="status" className="mb-4 rounded-[var(--radius-sm)] bg-rupee px-4 py-3 text-[15px] font-semibold text-white">
-          {notice}
-        </p>
-      )}
-
-      {state !== "recorded" && (
-        <div className="flex flex-col items-center text-center">
-          <div className="flex items-baseline gap-2 tabular-nums" aria-hidden={!capturing}>
-            <span className="font-display text-[44px] font-semibold" style={{ lineHeight: 1.1 }}>
-              {formatClock(elapsed)}
-            </span>
-            <span className="text-muted">/ {formatClock(MAX_RECORD_SECONDS)}</span>
-          </div>
-          <p className={`mt-1 min-h-[1.6em] text-[15px] font-semibold ${state === "recording" ? "text-alert" : "text-muted"}`}>
-            {state === "recording" && (
-              <span aria-hidden="true" className="mr-1.5 inline-block h-2.5 w-2.5 rounded-full bg-alert align-middle" />
-            )}
-            {capturing ? statusText : state === "requesting" ? d.recorder.requesting : d.recorder.limit}
-            {state === "recording" && left <= 20 && <> · {fmt(d.recorder.secondsLeft, { s: left })}</>}
-          </p>
-
-          <canvas
-            ref={canvas}
-            aria-hidden="true"
-            className={`mt-3 h-14 w-full max-w-[320px] ${capturing ? "" : "opacity-40"}`}
-          />
-
-          <div className="mt-5 flex items-center justify-center gap-5">
-            {capturing && (
-              <button
-                type="button"
-                onClick={state === "paused" ? resume : pause}
-                className="grid h-14 w-14 place-items-center rounded-full border-[1.5px] border-ink bg-ivory text-[20px]"
-                aria-label={state === "paused" ? d.recorder.resume : d.recorder.pause}
-              >
-                <span aria-hidden="true">{state === "paused" ? "▶" : "❚❚"}</span>
-              </button>
-            )}
-            <span className="relative grid place-items-center">
-              <span
-                ref={ring}
-                aria-hidden="true"
-                className={`pointer-events-none absolute inset-0 rounded-full border-4 border-alert ${
-                  state === "recording" ? "" : "opacity-0"
-                }`}
-              />
-              <button
-                type="button"
-                onClick={capturing ? stop : () => void start()}
-                disabled={state === "requesting"}
-                aria-label={capturing ? d.recorder.stop : d.recorder.tapToStart}
-                className="relative grid h-[84px] w-[84px] place-items-center rounded-full bg-alert text-white shadow-[0_10px_24px_-10px_rgb(200_55_45/0.9)] transition-colors hover:bg-[#b02f26] disabled:opacity-60"
-              >
-                {capturing ? (
-                  <span aria-hidden="true" className="h-7 w-7 rounded-[5px] bg-white" />
-                ) : (
-                  <svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                    <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-                  </svg>
-                )}
-              </button>
-            </span>
-            {capturing && <span className="h-14 w-14" aria-hidden="true" />}
-          </div>
-          <p className="mt-3 text-[15px] font-semibold">
-            {capturing ? d.recorder.stop : state === "idle" ? d.recorder.tapToStart : ""}
-          </p>
-
-          {capturing && (
-            <div
-              ref={promptCard}
-              key={promptIndex}
-              className="mt-5 w-full rounded-[var(--radius-sm)] bg-board px-4 py-3 text-left"
-            >
-              <p className="text-[13px] font-bold uppercase tracking-[0.06em] text-muted">
-                {d.recorder.sayNow} {promptIndex + 1}/5
-              </p>
-              <p className="font-display text-[20px]">{d.story.prompts[promptIndex]}</p>
-            </div>
-          )}
-
-          {state === "idle" && (
-            <div className="mt-5 w-full rounded-[var(--radius-sm)] bg-board/60 px-4 py-3 text-left">
-              <p className="text-[13px] font-bold uppercase tracking-[0.06em] text-muted">{d.story.promptsTitle}</p>
-              <ol className="mt-1 text-[15px]">
-                {d.story.prompts.map((p, i) => (
-                  <li key={p}>
-                    <span className="font-bold text-rupee">{i + 1}.</span> {p}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
+      </div>
+      {capturing && (
+        <div className="cue" ref={cue}>
+          💬 {d.cues[cueIndex]}
         </div>
       )}
-
-      {state === "recorded" && take && (
-        <div>
-          <p className="label">
-            {d.recorder.playback} · <span className="tabular-nums">{formatClock(take.seconds ?? 0)}</span>
-          </p>
-          <audio controls src={take.url} className="w-full" preload="metadata" />
-          {tooShort && (
-            <p role="alert" className="error-text mt-3">
-              {d.recorder.tooShort}
-            </p>
-          )}
-
-          {confirming ? (
-            <div className="mt-4 rounded-[var(--radius-sm)] border-2 border-alert/40 p-4" role="alertdialog" aria-labelledby="rr-q">
-              <p id="rr-q" className="font-semibold">
-                {d.recorder.confirmRerecord}
-              </p>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                <button type="button" className="btn btn-ghost" onClick={() => setConfirming(false)} autoFocus>
-                  {d.recorder.confirmNo}
-                </button>
-                <button type="button" className="btn bg-alert text-white" onClick={discardAndRestart}>
-                  {d.recorder.confirmYes}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <button
-                type="button"
-                className="btn btn-ghost"
-                onClick={() => (tooShort ? discardAndRestart() : setConfirming(true))}
-              >
-                ↺ {d.recorder.rerecord}
-              </button>
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={tooShort}
-                onClick={() => {
-                  handedOver.current = take;
-                  onUse(take);
-                }}
-              >
-                {d.recorder.useThis} <span aria-hidden="true">→</span>
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      {state === "recorded" && take && <audio controls src={take.url} preload="metadata" />}
+      <div className="recrow">
+        {capturing && (
+          <button type="button" className="mini" onClick={pauseResume}>
+            {state === "paused" ? d.resume : d.pause}
+          </button>
+        )}
+        {state === "recorded" && (
+          <button type="button" className={`mini${asking ? " warnq" : ""}`} onClick={redo}>
+            {asking ? d.redoQ : d.redo}
+          </button>
+        )}
+      </div>
     </div>
   );
 }

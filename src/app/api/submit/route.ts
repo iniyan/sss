@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   }
   const v = validateSubmission(raw, !!audio);
   if (!v.ok) {
-    console.warn("[submit] invalid", v.issues);
+    console.warn("[submit] invalid", v.issues.join(", "));
     return fail("invalid", 400);
   }
   const f = v.data;
@@ -119,10 +119,7 @@ export async function POST(req: Request) {
     scam_type: f.scam_type,
     story_text: storyText,
     audio_seconds: audio && f.audio_seconds != null ? Math.round(f.audio_seconds) : "",
-    transcript: "",
-    transcript_en: "",
     detected_lang: audio ? "" : detectTextLang(storyText),
-    transcription_status: audio ? "pending" : "n/a",
     consent_contact: f.consent_contact,
     consent_promo: f.consent_promo,
     source: f.source,
@@ -138,6 +135,7 @@ export async function POST(req: Request) {
     return created.error === "rate_limited" ? fail("rate_limited", 429) : fail("save_failed", 502);
   }
   recordHit(ipHash);
+  console.info(`[submit] saved ${created.id} mode=${fields.mode}${audio ? ` bytes=${audio.bytes.length}` : ""}`);
 
   // 7. Transcribe after the response is sent: the story is already safe, so the
   //    person sees success right away. Failures are retried by Apps Script.
@@ -149,10 +147,11 @@ export async function POST(req: Request) {
       try {
         const t = await transcribe(blob, ext);
         const en = t.lang === "en" ? t.text : await translate(blob, ext);
-        await updateRow(id, { transcript: t.text, transcript_en: en, detected_lang: t.lang, status: "done" });
+        const saved = await updateRow(id, { transcript: t.text, transcript_en: en, detected_lang: t.lang, status: "done" });
+        console.info(`[submit] ${id} transcription ${saved ? "saved" : "update failed"} lang=${t.lang}`);
       } catch (e) {
-        console.error("[submit] transcription failed", id, (e as Error).message);
-        await updateRow(id, { status: "failed" });
+        console.error(`[submit] ${id} transcription failed: ${(e as Error).message}`);
+        await updateRow(id, { transcript: "", transcript_en: "", detected_lang: "", status: "failed" });
       }
     });
   }

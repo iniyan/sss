@@ -18,6 +18,12 @@ describe("maskSensitive", () => {
     expect(maskSensitive(s)).toBe(s);
   });
 
+  it("keeps Indian mobiles written without spaces, but still masks 12-digit accounts", () => {
+    const s = "the scammer called from +919876543210, then from 919123456789";
+    expect(maskSensitive(s)).toBe(s);
+    expect(maskSensitive("acc 912345678901")).toBe("acc XXXXXXXX8901");
+  });
+
   it("does not touch runs longer than 19 digits' worth of masking boundary", () => {
     expect(maskSensitive("12345678901234567890")).toBe("12345678901234567890");
   });
