@@ -284,7 +284,11 @@ function retryPending() {
     var submitted = r[COL.submitted_at - 1];
     if (status === 'pending' && submitted instanceof Date && Date.now() - submitted.getTime() < 5 * 60 * 1000) continue;
 
-    var rowNumber = i + 2;
+    // Re-find the row by id before each write: the team may sort or delete rows
+    // while this loop runs, so the snapshot's row numbers can go stale.
+    var id = r[COL.id - 1];
+    var rowNumber = findRow_(sh, id);
+    if (!rowNumber) continue;
     sh.getRange(rowNumber, COL.retries).setValue(retries + 1);
     try {
       var file = DriveApp.getFileById(fileIdFromUrl_(url));
@@ -294,10 +298,12 @@ function retryPending() {
       var text = String(t.text || '').trim();
       var lang = langCode_(t.language, text);
       var en = lang === 'en' ? text : String(groq_('translations', blob, ext, key, 'json').text || '').trim();
-      writeTranscript_(sh, rowNumber, { status: 'done', transcript: text, transcript_en: en, detected_lang: lang });
+      rowNumber = findRow_(sh, id);
+      if (rowNumber) writeTranscript_(sh, rowNumber, { status: 'done', transcript: text, transcript_en: en, detected_lang: lang });
     } catch (err) {
-      console.error('retry ' + r[COL.id - 1] + ': ' + err);
-      sh.getRange(rowNumber, COL.transcription_status).setValue('failed');
+      console.error('retry ' + id + ': ' + err);
+      rowNumber = findRow_(sh, id);
+      if (rowNumber) sh.getRange(rowNumber, COL.transcription_status).setValue('failed');
     }
   }
 }

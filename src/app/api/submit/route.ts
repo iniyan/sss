@@ -130,7 +130,7 @@ export async function POST(req: Request) {
   const payload: AudioPayload | null = audio
     ? { base64: audio.bytes.toString("base64"), mimeType: audio.mime, filename: `story.${audio.ext}` }
     : null;
-  const created = await createRow(fields, payload);
+  const created = await createRow(fields, payload, ipHash);
   if (!created.ok) {
     return created.error === "rate_limited" ? fail("rate_limited", 429) : fail("save_failed", 502);
   }

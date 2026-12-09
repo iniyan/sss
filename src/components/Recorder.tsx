@@ -67,6 +67,8 @@ export function Recorder({
   const live = useRef(false); // capturing right now (not paused)
   const autoStopped = useRef(false);
   const askTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const clock = useRef<ReturnType<typeof setInterval> | null>(null);
+  const mounted = useRef(true);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- capability check needs the browser
@@ -108,6 +110,8 @@ export function Recorder({
   const release = useCallback(() => {
     if (raf.current) cancelAnimationFrame(raf.current);
     raf.current = null;
+    if (clock.current) clearInterval(clock.current);
+    clock.current = null;
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     analyser.current = null;
@@ -140,6 +144,7 @@ export function Recorder({
     const rec = recRef.current;
     if (!rec) return;
     if (live.current) accum.current += performance.now() - segStart.current;
+    accum.current = Math.min(accum.current, MAX_RECORD_SECONDS * 1000);
     live.current = false;
     if (rec.state !== "inactive") rec.stop(); // → onstop → finish()
     release();
@@ -186,6 +191,13 @@ export function Recorder({
       }
       return;
     }
+    // The recorder may have unmounted while the permission prompt was open
+    // (e.g. the person switched to Write): never leave that mic running.
+    if (!mounted.current) {
+      stream.getTracks().forEach((t) => t.stop());
+      ctx?.close().catch(() => {});
+      return;
+    }
     streamRef.current = stream;
     const mime = pickMime();
     let rec: MediaRecorder;
@@ -223,19 +235,22 @@ export function Recorder({
     setElapsed(0);
     setState("recording");
     trackOnce("story_started", { mode: "voice" });
-    // Timer + waveform. Keeps running while paused (bars go grey, time holds).
-    const tick = () => {
+    // Clock on an interval: unlike requestAnimationFrame it keeps running in a
+    // background tab, so the 3:00 auto-stop always fires. Holds while paused.
+    clock.current = setInterval(() => {
       const s = seconds();
-      setElapsed((prev) => (Math.floor(prev) === Math.floor(s) ? prev : s));
-      draw();
+      setElapsed((prev) => (Math.floor(prev) === Math.floor(s) ? prev : Math.min(s, MAX_RECORD_SECONDS)));
       if (s >= MAX_RECORD_SECONDS) {
         autoStopped.current = true;
         stopNow();
-        return;
       }
-      raf.current = requestAnimationFrame(tick);
+    }, 250);
+    // Waveform only while visible.
+    const paint = () => {
+      draw();
+      raf.current = requestAnimationFrame(paint);
     };
-    raf.current = requestAnimationFrame(tick);
+    raf.current = requestAnimationFrame(paint);
   }, [draw, finish, release, seconds, stopNow]);
 
   const pauseResume = () => {
@@ -289,8 +304,10 @@ export function Recorder({
   }, [cueIndex]);
 
   // Free the mic on unmount (switching tabs mid-recording keeps nothing).
-  useEffect(
-    () => () => {
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
       live.current = false;
       const rec = recRef.current;
       if (rec) {
@@ -299,9 +316,8 @@ export function Recorder({
       }
       release();
       if (askTimer.current) clearTimeout(askTimer.current);
-    },
-    [release],
-  );
+    };
+  }, [release]);
 
   const capturing = state === "recording" || state === "paused";
   const statusText =

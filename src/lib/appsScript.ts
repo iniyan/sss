@@ -86,7 +86,7 @@ async function call<T>(body: Record<string, unknown>, timeoutMs: number): Promis
   }
 }
 
-export async function createRow(fields: SheetFields, audio: AudioPayload | null): Promise<CreateResult> {
+export async function createRow(fields: SheetFields, audio: AudioPayload | null, ipHash = ""): Promise<CreateResult> {
   if (mock() === "down") return { ok: false, error: "save_failed" };
   if (mock()) {
     const id = generateId();
@@ -95,8 +95,13 @@ export async function createRow(fields: SheetFields, audio: AudioPayload | null)
     return { ok: true, id, row: mockRows().length + 1, audioUrl: audio ? `https://drive.google.com/mock/${id}` : "" };
   }
   const r = await call<{ ok: boolean; id?: string; row?: number; audioUrl?: string; error?: string }>(
-    { action: "create", fields, audio },
-    audio ? 45_000 : 20_000,
+    // ip_hash (salted, never the raw IP) lets Code.gs apply the 5/hour limit across
+    // all serverless instances; scripts that don't use it ignore the key.
+    // Timeouts sit above Apps Script's worst case (25 s lock wait + Drive upload),
+    // and under maxDuration, so a slow save isn't reported as failed and retried
+    // into a duplicate row.
+    { action: "create", fields, audio, ip_hash: ipHash },
+    audio ? 55_000 : 40_000,
   );
   if (r?.ok && typeof r.id === "string" && /^SSS-[A-Z0-9]{4,}$/.test(r.id)) return { ok: true, id: r.id, row: r.row ?? 0, audioUrl: r.audioUrl ?? "" };
   return { ok: false, error: r?.error === "rate_limited" ? "rate_limited" : "save_failed" };

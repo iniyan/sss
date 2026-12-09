@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Turnstile, type TurnstileInstance } from "@marsidev/react-turnstile";
 import { useLang } from "./LangProvider";
 import { fmt, SCAM_TYPES, type Dict, type ScamType } from "@/lib/i18n";
@@ -49,12 +49,20 @@ export function SendStep({
   const sendBtn = useRef<HTMLButtonElement>(null);
   const [token, setToken] = useState<string>(SITE_KEY ? "" : "dev-no-turnstile");
   const [consentError, setConsentError] = useState(false);
+  // The widget failed to load or run (blocked script, in-app browser…): say so and
+  // let the person retry instead of leaving Send disabled on "verifying".
+  const [tsFailed, setTsFailed] = useState(false);
 
   const submit = async () => {
     if (!draft.consentContact) {
       setConsentError(true);
       shake(sendBtn.current);
       document.getElementById("c1")?.focus();
+      return;
+    }
+    if (tsFailed) {
+      setTsFailed(false);
+      ts.current?.reset();
       return;
     }
     if (!token) return;
@@ -65,17 +73,24 @@ export function SendStep({
     }
   };
 
-  const waiting = !!SITE_KEY && !token;
+  // If the script is blocked outright no callback ever fires: give up after 30 s.
+  useEffect(() => {
+    if (!SITE_KEY || token || tsFailed) return;
+    const t = setTimeout(() => setTsFailed(true), 30_000);
+    return () => clearTimeout(t);
+  }, [token, tsFailed]);
+
+  const waiting = !!SITE_KEY && !token && !tsFailed;
   const label = sending
     ? progress !== null && progress < 100
       ? fmt(d.uploading, { p: progress })
       : d.sending
-    : error
+    : error || tsFailed
       ? d.retry
       : waiting
         ? d.verifying
         : d.send;
-  const message = consentError ? d.e3 : error ? (d[ERROR_KEY[error]] as string) : "";
+  const message = consentError ? d.e3 : tsFailed ? d.errTurnstile : error ? (d[ERROR_KEY[error]] as string) : "";
 
   return (
     <div>
@@ -138,9 +153,17 @@ export function SendStep({
           <Turnstile
             ref={ts}
             siteKey={SITE_KEY}
-            onSuccess={setToken}
+            onSuccess={(t) => {
+              setTsFailed(false);
+              setToken(t);
+            }}
             onExpire={() => setToken("")}
-            onError={() => setToken("")}
+            onError={() => {
+              setToken("");
+              setTsFailed(true);
+            }}
+            onUnsupported={() => setTsFailed(true)}
+            onTimeout={() => setTsFailed(true)}
             options={{ language: lang, appearance: "interaction-only", size: "flexible", theme: "light" }}
           />
         )}
