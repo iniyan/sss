@@ -8,11 +8,11 @@ export function SiteHeader() {
   const { d } = useLang();
   return (
     <header className="relative z-10">
-      <a href="#share" className="sr-only-focusable btn btn-ink absolute left-3 top-3">
+      <Link href="/#share" className="sr-only-focusable btn btn-ink absolute left-3 top-3">
         {d.header.skip}
-      </a>
+      </Link>
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-        <Link href="/" className="flex items-center gap-2.5" aria-label={d.header.brand}>
+        <Link href="/" className="flex items-center gap-2.5">
           <span
             aria-hidden="true"
             className="grid h-10 w-10 place-items-center rounded-md bg-ink text-[22px] leading-none text-ivory"

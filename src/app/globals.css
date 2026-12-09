@@ -110,16 +110,18 @@ html[lang="ta"] h1, html[lang="ta"] h2, html[lang="ta"] h3 { letter-spacing: 0; 
 }
 
 /* ---------- Intro (progressive enhancement) ----------
-   With JS and motion allowed, an inline script adds html.motion before paint, so
-   intro elements start hidden. GSAP adds html.intro-ready as it takes over. If
-   GSAP never runs, the fallback animation reveals everything after 2.5 s.
-   Without JS (or with reduced motion) nothing is ever hidden. */
-html.motion:not(.intro-ready) [data-word],
-html.motion:not(.intro-ready) [data-intro] {
-  opacity: 0;
-  animation: sss-reveal 0.3s ease-out 2.5s forwards;
+   The hero intro runs in CSS so it starts at first paint, before any JS has
+   loaded (an LCP-safe intro on slow phones). The boot script adds html.motion
+   only when motion is allowed; without JS or with reduced motion nothing is
+   ever hidden. GSAP takes over after hydration (pawn move, steps, chips…). */
+html.motion [data-word],
+html.motion [data-intro] {
+  animation: sss-rise 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 50ms + 50ms);
 }
-@keyframes sss-reveal { to { opacity: 1; } }
+@keyframes sss-rise {
+  from { opacity: 0; transform: translateY(18px); }
+}
 
 .sr-only-focusable:not(:focus) {
   position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;

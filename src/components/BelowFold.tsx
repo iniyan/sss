@@ -63,7 +63,7 @@ export function BelowFold() {
         <div className="mt-6 divide-y divide-line border-y border-line">
           {d.faq.items.map((f) => (
             <details key={f.q} className="group py-2">
-              <summary className="flex min-h-[var(--tap)] cursor-pointer list-none items-center justify-between gap-4 py-2 font-bold">
+              <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-4 py-3 font-bold">
                 {f.q}
                 <span aria-hidden="true" className="text-[22px] leading-none text-muted group-open:rotate-45">
                   +

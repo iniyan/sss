@@ -171,7 +171,7 @@ export function SendStep({
           className="btn btn-primary min-h-[60px] text-[18px] sm:min-w-[260px]"
         >
           {sending && (
-            <span aria-hidden="true" className="inline-block animate-spin text-[20px] leading-none">
+            <span aria-hidden="true" className="inline-block text-[20px] leading-none motion-safe:animate-spin">
               ♞
             </span>
           )}

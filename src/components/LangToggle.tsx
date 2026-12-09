@@ -20,7 +20,7 @@ export function LangToggle() {
             type="button"
             lang={o.value}
             aria-pressed={active}
-            aria-label={o.full}
+            title={o.full}
             onClick={() => setLang(o.value)}
             className={`min-h-[40px] min-w-[52px] rounded-full px-3 text-[15px] font-bold transition-colors ${
               active ? "bg-ink text-ivory" : "text-ink hover:bg-ink/5"

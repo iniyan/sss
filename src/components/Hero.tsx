@@ -30,20 +30,17 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
     };
   }, []);
 
-  // Page-load sequence: words rise, the pawn moves one square, the rest fades up (< 1.2 s).
+  // Page load: words rise and the rest fades up in CSS from first paint (see
+  // globals.css, total < 1.2 s); once hydrated, GSAP moves the pawn one square.
   useEffect(() => {
     const el = root.current;
-    if (!el) return;
-    if (!motionOK()) {
-      document.documentElement.classList.add("intro-ready");
-      return;
-    }
+    if (!el || !motionOK()) return;
     const ctx = gsap.context(() => {
-      const tl = gsap.timeline({ defaults: { ease: "power3.out" } });
-      tl.fromTo("[data-word]", { y: 22, opacity: 0 }, { y: 0, opacity: 1, duration: 0.55, stagger: 0.05 }, 0)
-        .fromTo("[data-pawn]", { xPercent: -100 }, { xPercent: 0, duration: 0.55, ease: "power2.inOut" }, 0.2)
-        .fromTo("[data-intro]", { y: 14, opacity: 0 }, { y: 0, opacity: 1, duration: 0.45, stagger: 0.06 }, 0.3);
-      document.documentElement.classList.add("intro-ready");
+      gsap.fromTo(
+        "[data-pawn]",
+        { xPercent: -100 },
+        { xPercent: 0, duration: 0.6, ease: "power2.inOut", delay: 0.15 },
+      );
     }, el);
     return () => ctx.revert();
   }, []);
@@ -73,23 +70,23 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
             <span className="text-[13px] font-bold uppercase tracking-[0.14em] text-muted">#SSS</span>
           </div>
 
-          <p data-intro className="mb-2 text-[14px] font-semibold text-muted md:text-[15px]">
+          <p data-intro style={{ "--i": 0 } as React.CSSProperties} className="mb-2 text-[14px] font-semibold text-muted md:text-[15px]">
             {d.hero.kicker}
           </p>
 
           <h1 id="hero-title" className="text-[length:var(--fs-h1)]" key={lang}>
             {words.map((w, i) => (
-              <span key={i} data-word className="inline-block will-change-transform">
+              <span key={i} data-word className="inline-block" style={{ "--i": i + 1 } as React.CSSProperties}>
                 {w}
                 {i < words.length - 1 ? " " : ""}
               </span>
             ))}
           </h1>
 
-          <p data-intro className="mt-3 max-w-xl text-[17px] text-ink/85 md:text-[19px]">
+          <p data-intro style={{ "--i": 6 } as React.CSSProperties} className="mt-3 max-w-xl text-[17px] text-ink/85 md:text-[19px]">
             {d.hero.sub}
           </p>
-          <p data-intro className="mt-2 flex items-start gap-2 text-[16px] font-semibold text-rupee md:text-[17px]">
+          <p data-intro style={{ "--i": 7 } as React.CSSProperties} className="mt-2 flex items-start gap-2 text-[16px] font-semibold text-rupee md:text-[17px]">
             <span aria-hidden="true">✓</span>
             <span>{d.hero.permission}</span>
           </p>
@@ -97,6 +94,7 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
           {/* Reward, with the "con" tell: a stamp insisting it isn't a scam. */}
           <div
             data-intro
+            style={{ "--i": 8 } as React.CSSProperties}
             className="relative mt-5 max-w-xl rounded-[var(--radius)] border-2 border-dashed border-ink/25 bg-board/70 px-4 pb-3 pt-4 md:px-5 md:pb-4 md:pt-5"
           >
             <span aria-hidden="true" className="pointer-events-none absolute -right-1 bottom-1 font-display text-[64px] leading-none text-ink/[0.06]">
@@ -113,7 +111,7 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
           </div>
 
           {/* Two equal primary actions. Record first on mobile; Write first on wider screens. */}
-          <div data-intro className="mt-5 flex flex-col gap-3 sm:flex-row md:mt-7">
+          <div data-intro style={{ "--i": 9 } as React.CSSProperties} className="mt-5 flex flex-col gap-3 sm:flex-row md:mt-7">
             <MagneticButton
               type="button"
               onClick={() => onStart("record")}
@@ -130,7 +128,7 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
             </MagneticButton>
           </div>
 
-          <ul data-intro className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-muted">
+          <ul data-intro style={{ "--i": 10 } as React.CSSProperties} className="mt-5 flex flex-wrap gap-x-4 gap-y-1 text-[15px] text-muted">
             {d.hero.trust.map((t) => (
               <li key={t} className="flex items-center gap-1.5">
                 <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-rupee" />
@@ -139,7 +137,7 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
             ))}
           </ul>
 
-          <p data-intro className="mt-4 min-h-[1.7em] text-[15px] font-semibold" aria-live="polite">
+          <p data-intro style={{ "--i": 11 } as React.CSSProperties} className="mt-4 min-h-[1.7em] text-[15px] font-semibold" aria-live="polite">
             {counterText && (
               <>
                 <span aria-hidden="true" className="mr-2 inline-block h-2 w-2 rounded-full bg-rupee align-middle" />
@@ -149,7 +147,7 @@ export function Hero({ onStart }: { onStart: (mode: "record" | "write") => void 
           </p>
         </div>
 
-        <figure data-intro className="relative mx-auto w-full max-w-[420px] md:max-w-none">
+        <figure data-intro style={{ "--i": 6 } as React.CSSProperties} className="relative mx-auto w-full max-w-[420px] md:max-w-none">
           <div className="relative aspect-[4/5] w-full overflow-hidden rounded-[18px] bg-ink shadow-[var(--shadow-card)]">
             <Image
               src={HERO_IMAGE}
