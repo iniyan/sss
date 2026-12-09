@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "./LangProvider";
 import { formatBytes, formatClock, type AudioTake } from "@/lib/audio";
-import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, resolveAudioType, UPLOAD_ACCEPT } from "@/lib/validation";
+import { MAX_AUDIO_BYTES, MAX_AUDIO_SECONDS, resolveAudioType, sniffAudio, UPLOAD_ACCEPT } from "@/lib/validation";
 import { trackOnce } from "@/lib/analytics";
 
 /** Read the duration with an <audio> element. Resolves null when the browser can't
@@ -60,6 +60,12 @@ export function Uploader({ initial, onUse }: { initial: AudioTake | null; onUse:
     if (!type) return setError(d.uploader.badType);
     if (file.size > MAX_AUDIO_BYTES) return setError(d.uploader.tooBig);
     setBusy(true);
+    // Same magic-byte check as the server, so a renamed non-audio file fails here, clearly.
+    const head = new Uint8Array(await file.slice(0, 32).arrayBuffer());
+    if (!sniffAudio(head)) {
+      setBusy(false);
+      return setError(d.uploader.badType);
+    }
     const url = URL.createObjectURL(file);
     const seconds = await readDuration(url);
     setBusy(false);

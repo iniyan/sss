@@ -88,7 +88,8 @@ export function StoryStep({
                 active ? "bg-ink text-ivory shadow" : "text-ink hover:bg-ink/5"
               }`}
             >
-              <span aria-hidden="true">{m.icon}</span> {d.story.modes[m.value]}
+              <span aria-hidden="true" className="hidden min-[400px]:inline">{m.icon} </span>
+              <span className="whitespace-nowrap">{d.story.modes[m.value]}</span>
             </button>
           );
         })}
