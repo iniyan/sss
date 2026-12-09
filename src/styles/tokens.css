@@ -1,52 +1,22 @@
-/* Design tokens (PRD §12). Colours, type, spacing and motion live here. */
+/* Design tokens, from design/reference.html :root (the approved design). */
 :root {
-  --ink: #111111;
-  --ivory: #f5f0e6;
-  --board: #e6dcc8;
-  --rupee: #1f6f5c;
-  --rupee-deep: #175646;
-  --alert: #c8372d;
-  --muted: #6b655b;
-  --line: #d9cfbb;
-  --paper: #fbf8f2;
+  --concrete: #d9d6cf;
+  --concrete-2: #bfbbb2;
+  --ink: #0d0d0d;
+  --suit: #151515;
+  --parch: #d6c296;
+  --parch-2: #b99d62;
+  --paper: #f5f3ee;
+  --muted: #5f5a52;
+  --line: #cfc9bd;
+  --alert: #b3261e;
+  --ok: #2f6b4f;
 
-  --radius: 14px;
-  --radius-sm: 10px;
-  --tap: 52px;
-  --tap-xl: 76px;
-
-  --fs-body: 17px;
-  --fs-small: 15px;
-  --fs-h1: 40px;
-  --fs-h2: 28px;
-
-  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-  --shadow-card: 0 1px 0 rgb(17 17 17 / 0.04), 0 10px 30px -12px rgb(17 17 17 / 0.18);
+  /* next/font variables, with the family names as fallbacks */
+  --ta: var(--font-sans-ta), "Noto Sans Tamil", sans-serif;
+  --en: var(--font-manrope), "Manrope", system-ui, sans-serif;
+  --body: var(--ta);
 }
-
-@media (min-width: 768px) {
-  :root {
-    --fs-h1: 56px;
-    --fs-h2: 34px;
-  }
-}
-
-/* Tamil: serif headlines, sans UI, generous line-height so glyphs never clip. */
-html[lang="ta"] {
-  --type-display: var(--font-serif-ta), var(--font-fraunces), Georgia, serif;
-  --type-body: var(--font-sans-ta), var(--font-manrope), system-ui, sans-serif;
-  --lh-body: 1.7;
-  --lh-head: 1.6;
-  --fs-h1: 34px;
-}
-@media (min-width: 768px) {
-  html[lang="ta"] { --fs-h1: 52px; }
-}
-
-/* English: Fraunces headlines, Manrope UI. Tamil fonts follow for typed Tamil. */
 html[lang="en"] {
-  --type-display: var(--font-fraunces), var(--font-serif-ta), Georgia, serif;
-  --type-body: var(--font-manrope), var(--font-sans-ta), system-ui, sans-serif;
-  --lh-body: 1.55;
-  --lh-head: 1.12;
+  --body: var(--en);
 }

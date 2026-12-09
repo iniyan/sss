@@ -36,7 +36,7 @@ COLUMNS.forEach(function (name, i) { COL[name] = i + 1; });
 var REVIEW_STATUSES = ['new', 'read', 'shortlist', 'winner', 'reject'];
 var MODES = ['text', 'voice', 'upload'];
 var SCAM_TYPES = ['upi', 'bank_otp', 'digital_arrest', 'job', 'investment', 'loan_app',
-  'shopping', 'lottery', 'mlm', 'romance', 'fake_product', 'other'];
+  'shopping', 'lottery', 'parcel_customs', 'mlm', 'romance', 'other'];
 
 /** Same alphabet as src/lib/id.ts (no 0/O, 1/I/L, 5/S, 8/B, Z). Keep in sync. */
 var ID_ALPHABET = '234679ACDEFGHJKMNPQRTUVWXY';

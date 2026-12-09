@@ -1,21 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, Manrope, Noto_Sans_Tamil, Noto_Serif_Tamil } from "next/font/google";
+import { Manrope, Noto_Sans_Tamil } from "next/font/google";
 import { Analytics } from "@vercel/analytics/next";
 import { LangProvider } from "@/components/LangProvider";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
+import { Toast } from "@/components/Toast";
 import { dictionaries, LANG_STORAGE_KEY } from "@/lib/i18n";
 import "./globals.css";
 
-// Tamil is the default language, so only the Tamil faces are preloaded.
-const serifTa = Noto_Serif_Tamil({ subsets: ["tamil"], variable: "--font-serif-ta", display: "swap" });
-const sansTa = Noto_Sans_Tamil({ subsets: ["tamil"], variable: "--font-sans-ta", display: "swap" });
-const fraunces = Fraunces({ subsets: ["latin"], variable: "--font-fraunces", display: "swap", preload: false });
-const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope", display: "swap" });
+// The design's two families only (design/reference.html).
+const sansTa = Noto_Sans_Tamil({ subsets: ["tamil"], weight: ["400", "700", "900"], variable: "--font-sans-ta", display: "swap" });
+const manrope = Manrope({ subsets: ["latin"], weight: ["400", "700", "800"], variable: "--font-manrope", display: "swap" });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://shareyourscamstory.com";
-const ta = dictionaries.ta.meta;
-const en = dictionaries.en.meta;
+const ta = { title: dictionaries.ta.metaTitle, description: dictionaries.ta.metaDesc };
+const en = { title: dictionaries.en.metaTitle, description: dictionaries.en.metaDesc };
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
@@ -34,7 +33,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#F5F0E6",
+  themeColor: "#d9d6cf",
   width: "device-width",
   initialScale: 1,
 };
@@ -53,18 +52,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html
       lang="ta"
       suppressHydrationWarning
-      className={`${serifTa.variable} ${sansTa.variable} ${fraunces.variable} ${manrope.variable}`}
+      className={`${sansTa.variable} ${manrope.variable}`}
     >
       <head>
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
-      <body className="min-h-dvh flex flex-col">
+      <body>
         <LangProvider>
           <SiteHeader />
-          <main id="main" className="flex-1">
-            {children}
-          </main>
+          <main id="main">{children}</main>
           <SiteFooter />
+          <Toast />
         </LangProvider>
         <Analytics />
       </body>

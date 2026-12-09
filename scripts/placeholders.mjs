@@ -41,8 +41,9 @@ const dialogue = (n, w, h) => `<svg xmlns="http://www.w3.org/2000/svg" width="${
   <text x="90" y="${h - 90}" font-family="Helvetica, Arial" font-size="26" letter-spacing="5" fill="${n === 2 ? "#E6DCC8" : "#6B655B"}">DIALOGUE CARD ${n} · dialogue-${n}.webp</text>
 </svg>`;
 
+// hero.webp is optional in the current design; generate it only if asked.
 const jobs = [
-  ["hero.webp", hero(1200, 1500)],
+  ...(process.argv.includes("--hero") ? [["hero.webp", hero(1200, 1500)]] : []),
   ...[1, 2, 3].map((n) => [`dialogue-${n}.webp`, dialogue(n, 1080, 1350)]),
 ];
 

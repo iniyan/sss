@@ -2,11 +2,10 @@
 
 import { useEffect, useState } from "react";
 import { useLang } from "./LangProvider";
-import { Toggle } from "./Toggle";
-import { Chips } from "./Chips";
-import { AGE_RANGES, TN_DISTRICTS, type AgeRange } from "@/lib/i18n";
+import { AGE_LABELS, AGE_RANGES, PLACES, type AgeRange } from "@/lib/i18n";
 import { normalizeMobile } from "@/lib/validation";
 import { trackOnce } from "@/lib/analytics";
+import { snap } from "@/lib/motion";
 import type { Draft } from "@/lib/draft";
 
 type Patch = Partial<Pick<Draft, "anonymous" | "name" | "mobile" | "place" | "ageRange">>;
@@ -16,120 +15,134 @@ export function DetailsStep({
   onChange,
   onNext,
   onBack,
+  shake,
 }: {
   draft: Draft;
   onChange: (p: Patch) => void;
   onNext: () => void;
   onBack: () => void;
+  shake: (el: Element | null) => void;
 }) {
   const { d } = useLang();
   const [mobileError, setMobileError] = useState(false);
 
   useEffect(() => trackOnce("details_viewed"), []);
 
-  const next = () => {
+  const next = (e: React.MouseEvent<HTMLButtonElement>) => {
     if (normalizeMobile(draft.mobile) === null) {
       setMobileError(true);
-      document.getElementById("mobile")?.focus();
+      shake(e.currentTarget);
+      document.getElementById("ph")?.focus();
       return;
     }
+    setMobileError(false);
     onNext();
   };
 
   return (
     <div>
-      <h2 className="text-[length:var(--fs-h2)]" tabIndex={-1} data-step-heading>
-        {d.details.title}
-      </h2>
-      <p className="help mt-1">{d.details.subtitle}</p>
+      <button
+        type="button"
+        className="tog"
+        role="switch"
+        aria-checked={draft.anonymous}
+        onClick={() => onChange({ anonymous: !draft.anonymous })}
+      >
+        <span>
+          <b>{d.anonB}</b>
+          <span>{d.anonS}</span>
+        </span>
+        <span className="sw" aria-hidden="true" />
+      </button>
 
-      <div className="mt-5 grid gap-5">
-        <Toggle
-          id="anon"
-          checked={draft.anonymous}
-          onChange={(v) => onChange({ anonymous: v })}
-          label={d.details.anon}
-          description={draft.anonymous ? d.details.anonOn : undefined}
-        />
-
-        {!draft.anonymous && (
-          <div>
-            <label htmlFor="name" className="label">
-              {d.details.name}
-            </label>
-            <input
-              id="name"
-              className="field"
-              autoComplete="name"
-              maxLength={80}
-              value={draft.name}
-              onChange={(e) => onChange({ name: e.target.value })}
-            />
-          </div>
-        )}
-
-        <div>
-          <label htmlFor="mobile" className="label">
-            {d.details.mobile}
+      {!draft.anonymous && (
+        <div className="field">
+          <label htmlFor="nm">
+            <span>{d.nm}</span> <small>{d.opt}</small>
           </label>
-          <input
-            id="mobile"
-            className="field"
-            type="tel"
-            inputMode="tel"
-            autoComplete="tel"
-            maxLength={24}
-            placeholder="98765 43210"
-            value={draft.mobile}
-            aria-invalid={mobileError || undefined}
-            aria-describedby="mobile-help"
-            onChange={(e) => {
-              onChange({ mobile: e.target.value });
-              if (mobileError && normalizeMobile(e.target.value) !== null) setMobileError(false);
-            }}
-            onBlur={() => setMobileError(normalizeMobile(draft.mobile) === null)}
-          />
-          <p id="mobile-help" className={mobileError ? "error-text mt-1" : "help mt-1"} role={mobileError ? "alert" : undefined}>
-            {mobileError ? d.details.mobileInvalid : d.details.mobileHelp}
-          </p>
+          <input type="text" id="nm" autoComplete="name" maxLength={80} value={draft.name} onChange={(e) => onChange({ name: e.target.value })} />
         </div>
+      )}
 
-        <div>
-          <label htmlFor="place" className="label">
-            {d.details.place}
-          </label>
-          <input
-            id="place"
-            className="field"
-            list="tn-districts"
-            autoComplete="address-level2"
-            maxLength={80}
-            placeholder={d.details.placePlaceholder}
-            value={draft.place}
-            onChange={(e) => onChange({ place: e.target.value })}
-          />
-          <datalist id="tn-districts">
-            {TN_DISTRICTS.map((x) => (
-              <option key={x} value={x} />
-            ))}
-          </datalist>
-        </div>
-
-        <Chips<AgeRange>
-          id="age-label"
-          label={d.details.age}
-          value={draft.ageRange}
-          onChange={(v) => onChange({ ageRange: v })}
-          options={AGE_RANGES.map((a) => ({ value: a, label: d.details.ages[a] }))}
+      <div className="field">
+        <label htmlFor="ph">
+          <span>{d.ph}</span> <small>{d.opt}</small>
+        </label>
+        <input
+          type="tel"
+          id="ph"
+          inputMode="tel"
+          autoComplete="tel"
+          maxLength={24}
+          placeholder="98765 43210"
+          value={draft.mobile}
+          aria-invalid={mobileError || undefined}
+          aria-describedby="ph-hint"
+          onChange={(e) => {
+            onChange({ mobile: e.target.value });
+            if (mobileError && normalizeMobile(e.target.value) !== null) setMobileError(false);
+          }}
         />
+        <div className="hint" id="ph-hint">
+          {d.phH}
+        </div>
       </div>
 
-      <div className="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-between">
-        <button type="button" onClick={onBack} className="btn btn-ghost">
-          <span aria-hidden="true">←</span> {d.steps.back}
+      <div className="field">
+        <label htmlFor="pl">
+          <span>{d.pl}</span> <small>{d.opt}</small>
+        </label>
+        <input
+          type="text"
+          id="pl"
+          list="dist"
+          autoComplete="address-level2"
+          maxLength={80}
+          placeholder={d.plPh}
+          value={draft.place}
+          onChange={(e) => onChange({ place: e.target.value })}
+        />
+        <datalist id="dist">
+          {PLACES.map((x) => (
+            <option key={x} value={x} />
+          ))}
+        </datalist>
+      </div>
+
+      <div className="field">
+        <div className="lbl" id="age-l">
+          <span>{d.age}</span> <small>{d.opt}</small>
+        </div>
+        <div className="chips" role="group" aria-labelledby="age-l">
+          {AGE_RANGES.map((a) => {
+            const on = draft.ageRange === a;
+            return (
+              <button
+                key={a}
+                type="button"
+                className="chip"
+                aria-pressed={on}
+                onClick={(e) => {
+                  onChange({ ageRange: on ? "" : (a as AgeRange) });
+                  if (!on) snap(e.currentTarget);
+                }}
+              >
+                {AGE_LABELS[a]}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      <div className="err" role="alert">
+        {mobileError ? d.e2 : ""}
+      </div>
+      <div className="nav">
+        <button type="button" className="back" onClick={onBack}>
+          ← <span>{d.back}</span>
         </button>
-        <button type="button" onClick={next} className="btn btn-primary sm:min-w-[200px]">
-          {d.steps.next} <span aria-hidden="true">→</span>
+        <button type="button" className="btn pri mag" onClick={next}>
+          <span>{d.next}</span> →
         </button>
       </div>
     </div>

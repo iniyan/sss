@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ta">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>உங்க சம்பவம் சொல்லுங்க · #SSS</title>
+<meta name="description" content="உங்க வாழ்க்கையிலும் ஒரு காந்தி பாபு வந்திருப்பார்! உங்களை ஏமாற்றிய சம்பவத்தைப் பகிருங்கள். Sathuranga Vettai thematic sequel campaign.">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-tamil@5/900.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5/400.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5/700.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/manrope@5/800.css">
+<style>
+/* VOICE: wry, knowing, warm — the con-man's world told back to him. "ஏங்க... இது Scam இல்லை!"
+   IDEA: the Sathuranga Vettai poster: concrete wall, black suits, a title set in chessboard tiles.
+   PICTURE: Gandhi Babu's moves arriving as phone notifications — lottery mail, parcel mail, OTP call, a brick in the box.
+   COLOUR/TYPE: concrete grey → suit black, sepia-gold tiles; Noto Sans Tamil black, Manrope, lowercase spaced credits.
+   LAYOUT: hook (tiles) → his moves → your move (form on black) → how/FAQ. */
+:root{
+  --concrete:#d9d6cf;--concrete-2:#bfbbb2;--ink:#0d0d0d;--suit:#151515;--parch:#d6c296;--parch-2:#b99d62;--paper:#f5f3ee;
+  --muted:#5f5a52;--line:#cfc9bd;--alert:#b3261e;--ok:#2f6b4f;
+  --ta:'Noto Sans Tamil',sans-serif;--en:'Manrope',system-ui,sans-serif;--body:var(--ta);
+}
+html[lang=en]{--body:var(--en)}
+*{box-sizing:border-box;margin:0;padding:0;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:70px}
+body{background:var(--concrete);color:var(--ink);font:17px/1.65 var(--body);overflow-x:clip;-webkit-font-smoothing:antialiased}
+html[lang=ta] body{line-height:1.75}
+button,input,textarea{font:inherit;color:inherit}
+a{color:inherit}
+.wrap{width:min(1140px,92vw);margin:0 auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+:focus-visible{outline:3px solid var(--parch-2);outline-offset:3px;border-radius:6px}
+/* concrete grain, like the poster wall */
+.grain{position:relative;isolation:isolate}
+.grain::before{content:"";position:absolute;inset:0;z-index:-1;opacity:.55;mix-blend-mode:multiply;pointer-events:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='300' height='300'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .45 0 0 0 0 .43 0 0 0 0 .4 0 0 0 .55 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='900' height='900'%3E%3Cfilter id='m'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.012' numOctaves='4'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .33 0 0 0 0 .3 0 0 0 .35 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23m)'/%3E%3C/svg%3E")}
+.spaced{font:700 12px/1 var(--en);letter-spacing:.42em;text-transform:lowercase;color:var(--muted)}
+
+.pv{background:var(--ink);color:#d8d2c4;font:600 12px/1.4 var(--en);text-align:center;padding:7px 12px}
+header.top{position:sticky;top:0;z-index:40;background:rgba(217,214,207,.88);backdrop-filter:blur(10px);border-bottom:1px solid rgba(13,13,13,.12)}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:14px}
+.logo{display:flex;align-items:center;gap:10px;text-decoration:none}
+.logo .mk{width:34px;height:34px;display:grid;grid-template-columns:1fr 1fr;border:1.5px solid var(--ink)}
+.logo .mk i:nth-child(1),.logo .mk i:nth-child(4){background:var(--ink)}
+.logo .mk i:nth-child(2),.logo .mk i:nth-child(3){background:var(--parch)}
+.logo b{font:800 19px/1 var(--en);letter-spacing:.02em}
+.logo small{display:block;font:600 11px/1.3 var(--body);color:var(--muted)}
+.lang{display:flex;border:1.5px solid var(--ink);overflow:hidden}
+.lang button{border:0;background:none;padding:7px 14px;font:700 14px var(--ta);cursor:pointer;min-height:38px}
+.lang button:last-child{font-family:var(--en)}
+.lang button[aria-pressed=true]{background:var(--ink);color:var(--parch)}
+
+/* ---------- HERO ---------- */
+.hero{padding:clamp(34px,6vw,76px) 0 0;background:
+  radial-gradient(ellipse 70% 60% at 50% 30%,rgba(255,255,255,.35),transparent 70%),
+  linear-gradient(180deg,var(--concrete) 0%,#cfccc4 80%,#2a2826 96%,var(--suit) 100%)}
+.hero .wrap{display:grid;grid-template-columns:1.05fr .95fr;gap:clamp(24px,4vw,56px);align-items:start}
+.hero .spaced{display:block;margin-bottom:22px}
+.pre,.post{font:900 clamp(24px,2.7vw,36px)/1.35 var(--ta);display:block}
+html[lang=en] .pre,html[lang=en] .post{font-family:var(--en);font-weight:800;line-height:1.15}
+.tiles{display:flex;flex-wrap:wrap;gap:6px;margin:14px 0 14px}
+.tiles .w{display:flex;gap:6px;margin-right:clamp(10px,1.6vw,20px)}
+.tile{width:clamp(54px,6.4vw,82px);aspect-ratio:1;display:grid;place-items:center;position:relative;font:900 clamp(30px,3.7vw,48px)/1 var(--ta);
+  background:var(--parch);color:var(--ink);box-shadow:inset 0 0 0 1px rgba(0,0,0,.15),inset 0 0 18px rgba(120,90,40,.35)}
+.tile.k{background:var(--ink);color:var(--parch);box-shadow:inset 0 0 0 1px #2a2a2a}
+.tile i{position:absolute;top:4px;right:6px;font-style:normal;font-size:11px;opacity:.55}
+html[lang=en] .tile{font-family:var(--en);font-weight:800;width:clamp(38px,4.4vw,58px);font-size:clamp(24px,2.8vw,36px)}
+html[lang=en] .tiles .w{gap:4px}
+.lead{font-size:clamp(17px,1.5vw,19px);margin-top:22px;max-width:32em;color:#24211d}
+.prize{margin:18px 0 0;display:inline-flex;align-items:center;gap:10px;background:var(--ink);color:var(--parch);padding:12px 16px;font-weight:700;font-size:16px;line-height:1.5}
+.ctas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:12px;max-width:34em;margin-top:24px}
+.btn{white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:58px;padding:12px 20px;border:2px solid var(--ink);font-weight:700;font-size:17px;cursor:pointer;text-decoration:none;background:transparent;transition:background .25s,color .25s}
+.btn.pri{background:var(--ink);color:var(--parch);box-shadow:5px 5px 0 var(--parch-2)}
+.btn.pri:active{box-shadow:2px 2px 0 var(--parch-2)}
+.btn.sec:hover{background:var(--ink);color:var(--parch)}
+.trust{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:16px;font-size:14px;color:#3c3832}
+.trust span::before{content:"✓ ";font-weight:800}
+.notscam{display:inline-block;margin-top:22px;font:700 15px/1.4 var(--body);border:2.5px solid var(--alert);color:var(--alert);padding:8px 14px;transform:rotate(-3deg);background:rgba(245,243,238,.6)}
+
+/* his moves: notifications */
+.moves{position:relative;padding-top:6px}
+.moves .spaced{text-align:right}
+.note{background:rgba(250,249,246,.94);backdrop-filter:blur(6px);border-radius:16px;padding:14px 16px 14px 14px;margin-bottom:12px;display:grid;grid-template-columns:44px 1fr;gap:12px;box-shadow:0 10px 30px rgba(0,0,0,.18),0 1px 0 rgba(255,255,255,.8) inset;position:relative}
+.note .ic{width:44px;height:44px;border-radius:11px;display:grid;place-items:center;font-size:22px;color:#fff}
+.note .hd{display:flex;justify-content:space-between;gap:10px;font:700 12px/1.4 var(--en);color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.note q{display:block;font-weight:700;font-size:16px;line-height:1.55;quotes:"“" "”";margin:3px 0 2px}
+.note p{font-size:14px;color:var(--muted);line-height:1.55}
+.note.call{background:rgba(20,20,20,.94);color:#f1ede4}
+.note.call .hd,.note.call p{color:#a8a296}
+.note .ans{display:flex;gap:8px;margin-top:8px}
+.note .ans span{flex:1;text-align:center;border-radius:999px;padding:6px;font:700 13px var(--en)}
+.note:nth-child(2){margin-left:22px}.note:nth-child(4){margin-left:10px}.note:nth-child(5){margin-left:28px}
+.note .x{position:absolute;right:-8px;top:-8px;background:var(--alert);color:#fff;font:800 11px/1 var(--en);padding:5px 7px;transform:rotate(8deg);opacity:0}
+@media (max-width:860px){
+  .hero .wrap{grid-template-columns:1fr}
+  .moves .spaced{text-align:left}
+  .note:nth-child(n){margin-left:0}
+}
+
+/* sequel band: the poster's tiles, as a strip */
+.seq{background:var(--suit);color:var(--paper);padding:26px 0 30px;text-align:center}
+.seq p{font:700 clamp(18px,2vw,24px)/1.6 var(--body);max-width:900px;margin:0 auto}
+.seq p b{color:var(--parch)}
+.seq .spaced{color:#8d877b;display:block;margin-top:10px}
+
+/* ---------- FORM (on suit black) ---------- */
+.share{background:var(--suit);padding:clamp(30px,5vw,60px) 0 clamp(60px,8vw,100px);color:var(--paper)}
+.sh-head{text-align:center;margin-bottom:26px}
+h2{font:900 clamp(28px,3.8vw,44px)/1.35 var(--ta)}
+html[lang=en] h2{font-family:var(--en);font-weight:800;line-height:1.1}
+.sh-head p{color:#a8a296;margin-top:6px}
+.panel{max-width:720px;margin:0 auto;background:var(--paper);color:var(--ink);border:2px solid var(--parch);box-shadow:12px 12px 0 var(--parch-2);overflow:hidden}
+.steps{display:grid;grid-template-columns:repeat(3,1fr)}
+.steps li{list-style:none;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 6px;font-weight:700;font-size:14px;background:var(--parch);color:#6a5c3d;position:relative}
+.steps li:nth-child(2){background:var(--ink);color:#8d877b}
+.steps li .pc{font-size:22px;line-height:1}
+.steps li.on{color:var(--ink)}
+.steps li:nth-child(2).on{color:var(--parch)}
+.steps li.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--alert)}
+.body{padding:clamp(20px,4vw,34px)}
+.step{display:none}.step.on{display:block}
+.seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:#e8e4da;padding:5px;margin-bottom:18px}
+.seg button{border:0;background:none;min-height:52px;font-weight:700;font-size:15px;cursor:pointer;padding:6px 8px;line-height:1.3}
+.seg button{overflow-wrap:anywhere}
+@media (max-width:480px){.seg button{font-size:12.5px;padding:6px 4px}}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--parch)}
+.prompts{background:#ece7dc;padding:14px 16px;margin-bottom:18px;border-left:4px solid var(--parch-2)}
+.prompts h3{font:700 14px var(--body);color:var(--muted);margin-bottom:6px}
+.prompts ol{padding-left:22px;display:grid;gap:2px;font-size:15px}
+.prompts li::marker{color:var(--parch-2);font-weight:800}
+.mode{display:none}.mode.on{display:block}
+.rec{text-align:center;padding:10px 0 4px}
+.recbtn{width:96px;height:96px;border-radius:50%;border:0;background:var(--alert);color:#fff;font-size:34px;cursor:pointer;position:relative;box-shadow:0 6px 0 #7d1a15;display:inline-grid;place-items:center}
+.recbtn::before{content:"";position:absolute;inset:-10px;border-radius:50%;border:2px solid var(--alert);opacity:0}
+.rec.live .recbtn::before{animation:ring 1.4s infinite}
+@keyframes ring{0%{transform:scale(.9);opacity:.8}100%{transform:scale(1.35);opacity:0}}
+.rec.live .recbtn{background:var(--ink);box-shadow:0 6px 0 #000}
+.timer{font:800 28px/1 var(--en);margin:16px 0 6px;font-variant-numeric:tabular-nums}
+.timer small{font-size:15px;color:var(--muted);font-weight:400}
+.wave{display:block;width:100%;max-width:420px;height:56px;margin:8px auto 4px}
+.rec .st{font-size:14px;color:var(--muted);min-height:1.6em}
+.recrow{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px}
+.mini{border:1.5px solid var(--ink);background:#fff;padding:9px 16px;font-weight:700;font-size:14px;cursor:pointer;min-height:44px}
+.mini[hidden]{display:none}
+audio{width:100%;max-width:420px;margin-top:10px}
+.cue{margin-top:14px;background:var(--ink);color:var(--parch);padding:10px 14px;font-size:15px;display:none}
+.rec.live .cue{display:block}
+.denied{display:none;text-align:left;background:#fbeeea;border:1.5px solid var(--alert);padding:14px;margin-top:12px;font-size:15px}
+.denied.on{display:block}
+textarea{width:100%;min-height:220px;border:1.5px solid var(--line);padding:14px 16px;font-size:17px;resize:vertical;background:#fff;line-height:1.7}
+textarea:focus,input:focus{border-color:var(--ink);outline:none}
+.meta{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:6px}
+.warn{display:flex;gap:8px;align-items:flex-start;font-size:14px;color:#6b2a24;background:#f6e6e1;padding:10px 12px;margin-top:14px}
+.drop{display:block;border:2px dashed var(--line);padding:28px 16px;text-align:center;cursor:pointer;background:#f0ece3}
+.drop.on{border-color:var(--ok);background:#eaf2ed}
+.drop b{display:block;font-size:17px;margin-bottom:4px}
+.drop span{font-size:14px;color:var(--muted)}
+.file{margin-top:12px;font-size:15px;font-weight:700}
+.field{margin-bottom:16px}
+.field label{display:block;font-weight:700;font-size:15px;margin-bottom:6px}
+.field label small{font-weight:400;color:var(--muted)}
+input[type=text],input[type=tel]{width:100%;min-height:52px;border:1.5px solid var(--line);padding:10px 14px;font-size:17px;background:#fff}
+.hint{font-size:13px;color:var(--muted);margin-top:5px}
+.tog{display:flex;align-items:center;justify-content:space-between;gap:14px;background:#ece7dc;padding:14px 16px;margin-bottom:18px;cursor:pointer}
+.tog b{display:block;font-size:16px}
+.tog span{font-size:13px;color:var(--muted)}
+.sw{width:54px;height:32px;border-radius:999px;background:#c9c2b2;position:relative;flex:none;transition:background .25s}
+.sw::after{content:"";position:absolute;top:3px;left:3px;width:26px;height:26px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .3s cubic-bezier(.3,1.5,.5,1)}
+.tog[aria-checked=true] .sw{background:var(--ink)}
+.tog[aria-checked=true] .sw::after{transform:translateX(22px);background:var(--parch)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;padding:9px 14px;font-size:14px;font-weight:700;cursor:pointer;min-height:42px}
+.chip[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--parch)}
+.check{display:flex;gap:12px;align-items:flex-start;font-size:15px;margin:14px 0;cursor:pointer}
+.check input{width:22px;height:22px;margin-top:3px;accent-color:var(--ink);flex:none}
+.ts{display:flex;align-items:center;gap:10px;border:1.5px solid var(--line);padding:10px 14px;font:700 13px var(--en);color:var(--muted);width:max-content;max-width:100%;margin:6px 0 4px}
+.ts i{width:20px;height:20px;border-radius:50%;background:var(--ok);display:inline-grid;place-items:center;color:#fff;font-style:normal;font-size:12px}
+.nav{display:flex;justify-content:space-between;gap:12px;margin-top:22px;align-items:center}
+.nav .btn{min-height:54px}
+.nav .back{border:0;background:none;font-weight:700;color:var(--muted);cursor:pointer;min-height:44px;padding:0 6px}
+.err{color:var(--alert);font-size:14px;font-weight:700;margin-top:10px;min-height:1.4em}
+.thanks{text-align:center;padding:10px 0}
+.thanks .king{font-size:64px;line-height:1}
+.thanks h3{font:900 clamp(24px,3.2vw,34px)/1.4 var(--ta);margin:10px 0 6px}
+html[lang=en] .thanks h3{font-family:var(--en);font-weight:800}
+.sid{display:inline-block;font:800 18px var(--en);letter-spacing:.1em;background:var(--parch);padding:8px 14px;margin:10px 0 20px}
+.sharebtns{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.wa{background:#1f8a4c;border-color:#1f8a4c;color:#fff}
+.safe{margin-top:22px;background:var(--ink);color:var(--paper);padding:14px 16px;font-size:15px;text-align:left}
+
+/* how */
+.how{padding:clamp(56px,8vw,100px) 0}
+.how .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:30px;border:2px solid var(--ink)}
+.how .c{padding:24px;background:var(--paper)}
+.how .c:nth-child(2){background:var(--ink);color:var(--paper)}
+.how .c:nth-child(2) p{color:#a8a296}
+.how .c .pc{font-size:38px;line-height:1}
+.how .c h3{font:900 19px/1.5 var(--ta);margin:10px 0 4px}
+html[lang=en] .how .c h3{font-family:var(--en);font-weight:800}
+.how .c p{color:var(--muted);font-size:15px}
+@media (max-width:760px){.how .grid{grid-template-columns:1fr}}
+
+.dlg{background:var(--suit);color:var(--paper);padding:clamp(56px,8vw,96px) 0}
+.dlg .row{display:flex;gap:18px;margin-top:30px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:10px}
+.dcard{flex:0 0 min(320px,80vw);scroll-snap-align:start;aspect-ratio:4/5;background:#1e1d1b;border:1px solid #333;display:flex;flex-direction:column;justify-content:flex-end;padding:22px;position:relative}
+.dcard::before{content:"";position:absolute;left:22px;top:22px;width:44px;height:44px;background:repeating-conic-gradient(var(--parch) 0 25%,transparent 0 50%) 0 0/22px 22px;opacity:.85}
+.dcard .tag{position:absolute;top:22px;right:18px;font:700 11px var(--en);letter-spacing:.1em;color:#8d877b;border:1px dashed #555;padding:4px 8px}
+.dcard q{font:700 20px/1.6 var(--body);quotes:"“" "”"}
+.dcard small{display:block;margin-top:10px;color:#8d877b;font-size:13px}
+
+.faq{padding:clamp(56px,8vw,96px) 0}
+.faq .list{max-width:760px;margin:26px auto 0}
+details{border-bottom:1.5px solid rgba(13,13,13,.18);padding:16px 0}
+summary{font-weight:700;font-size:17px;cursor:pointer;list-style:none;display:flex;justify-content:space-between;gap:16px}
+summary::after{content:"+";font:800 22px/1 var(--en)}
+details[open] summary::after{content:"–"}
+details p{color:#3c3832;margin-top:8px;font-size:16px}
+
+footer{background:var(--ink);color:#bdb6a8;padding:30px 0 36px;font-size:14px}
+footer .wrap{display:grid;gap:16px}
+footer .sos{border:1.5px solid var(--parch);color:var(--paper);padding:14px 18px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;font-size:15px}
+footer .sos b{color:var(--parch);font:800 22px var(--en)}
+footer .sos a{color:var(--paper);font-weight:700}
+footer .bot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}
+footer .bot a{color:var(--paper)}
+.toast{position:fixed;left:50%;bottom:22px;transform:translate(-50%,160%);visibility:hidden;background:var(--ink);color:var(--parch);padding:12px 18px;font-size:15px;z-index:60;transition:transform .35s cubic-bezier(.2,.8,.2,1);max-width:92vw}
+.toast.on{transform:translate(-50%,0);visibility:visible}
+.burst{position:fixed;pointer-events:none;z-index:70;font-size:22px}
+</style>
+</head>
+<body>
+<div class="pv" data-t="preview"></div>
+
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="#top" aria-label="Share Your Scam Story">
+      <span class="mk" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+      <span><b>#SSS</b><small data-t="brandSub"></small></span>
+    </a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-l="ta" aria-pressed="true">தமிழ்</button>
+      <button type="button" data-l="en" aria-pressed="false">EN</button>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+<section class="hero grain">
+  <div class="wrap">
+    <div>
+      <span class="spaced a1">s a t h u r a n g a &nbsp; v e t t a i &nbsp;·&nbsp; thematic sequel</span>
+      <h1>
+        <span class="pre a2" data-t="h1pre"></span>
+        <span class="tiles" id="tiles" aria-hidden="true"></span><span class="sr" data-t="h1name"></span>
+        <span class="post a3" data-t="h1post"></span>
+      </h1>
+      <p class="lead a4" data-t="lead"></p>
+      <div class="prize a4"><span data-t="prize"></span></div>
+      <div class="ctas a5">
+        <a class="btn pri mag" href="#share" data-go="record"><span aria-hidden="true">🎙</span><span data-t="ctaRec"></span></a>
+        <a class="btn sec mag" href="#share" data-go="write"><span aria-hidden="true">✍</span><span data-t="ctaWrite"></span></a>
+      </div>
+      <div class="trust a5"><span data-t="t1"></span><span data-t="t2"></span><span data-t="t3"></span></div>
+      <div class="notscam a6" data-t="notscam"></div>
+    </div>
+
+    <div class="moves" aria-label="Gandhi Babu's moves">
+      <span class="spaced" style="margin-bottom:14px;display:block" data-t="movesK"></span>
+      <div class="note"><span class="ic" style="background:#c5221f">✉</span><div><div class="hd"><span data-t="n1a"></span><span data-t="now"></span></div><q data-t="n1q"></q><p data-t="n1p"></p></div><span class="x">SCAM</span></div>
+      <div class="note"><span class="ic" style="background:#1a73e8">✉</span><div><div class="hd"><span data-t="n2a"></span><span data-t="now"></span></div><q data-t="n2q"></q><p data-t="n2p"></p></div><span class="x">SCAM</span></div>
+      <div class="note call"><span class="ic" style="background:#2f6b4f">✆</span><div><div class="hd"><span data-t="n3a"></span><span>+91 9XXXX XXXXX</span></div><q data-t="n3q"></q><p data-t="n3p"></p><div class="ans"><span style="background:#b3261e;color:#fff" data-t="decline"></span><span style="background:#2f6b4f;color:#fff" data-t="accept"></span></div></div><span class="x">SCAM</span></div>
+      <div class="note"><span class="ic" style="background:#e37400">📦</span><div><div class="hd"><span data-t="n4a"></span><span data-t="now"></span></div><q data-t="n4q"></q><p data-t="n4p"></p></div><span class="x">SCAM</span></div>
+    </div>
+  </div>
+  <div style="height:clamp(70px,9vw,120px)"></div>
+</section>
+
+<section class="seq">
+  <div class="wrap"><p data-t="seq"></p><span class="spaced">aspire ubuntu films &nbsp;·&nbsp; h. vinoth</span></div>
+</section>
+
+<section class="share" id="share">
+  <div class="wrap">
+    <div class="sh-head"><h2 data-t="shH"></h2><p data-t="shP"></p></div>
+    <form class="panel" id="form" novalidate>
+      <ol class="steps" aria-label="Progress">
+        <li class="on" data-s="1"><span class="pc" aria-hidden="true">♙</span><span data-t="s1"></span></li>
+        <li data-s="2"><span class="pc" aria-hidden="true">♘</span><span data-t="s2"></span></li>
+        <li data-s="3"><span class="pc" aria-hidden="true">♔</span><span data-t="s3"></span></li>
+      </ol>
+      <div class="body">
+        <div class="step on" data-step="1">
+          <div class="seg" role="group" aria-label="How do you want to share?">
+            <button type="button" data-m="write" aria-pressed="true">✍ <span data-t="mWrite"></span></button>
+            <button type="button" data-m="record" aria-pressed="false">🎙 <span data-t="mRec"></span></button>
+            <button type="button" data-m="upload" aria-pressed="false">📎 <span data-t="mUp"></span></button>
+          </div>
+          <div class="prompts"><h3 data-t="pH"></h3><ol><li data-t="p1"></li><li data-t="p2"></li><li data-t="p3"></li><li data-t="p4"></li><li data-t="p5"></li></ol></div>
+          <div class="mode" data-mode="record">
+            <div class="rec" id="rec">
+              <button type="button" class="recbtn" id="recbtn" aria-label="Start recording"><span id="recic">🎙</span></button>
+              <div class="timer"><span id="tm">0:00</span> <small>/ 3:00</small></div>
+              <canvas class="wave" id="wave" width="840" height="112" aria-hidden="true"></canvas>
+              <div class="st" id="recst" aria-live="polite"></div>
+              <div class="cue" id="cue"></div>
+              <audio id="play" controls hidden></audio>
+              <div class="recrow"><button type="button" class="mini" id="pause" hidden></button><button type="button" class="mini" id="redo" hidden></button></div>
+              <div class="denied" id="denied"><b data-t="denH"></b><p data-t="denP"></p></div>
+            </div>
+          </div>
+          <div class="mode on" data-mode="write">
+            <label class="sr" for="story">Your story</label>
+            <textarea id="story" data-tp="storyPh"></textarea>
+            <div class="meta"><span id="nudge"></span><span><span id="chars">0</span> / 5000</span></div>
+          </div>
+          <div class="mode" data-mode="upload">
+            <label class="drop" id="drop"><input type="file" id="fileIn" accept=".opus,.ogg,.oga,.m4a,.mp3,.wav,.webm,.aac,audio/*" hidden><b data-t="upB"></b><span data-t="upS"></span></label>
+            <div class="file" id="fileName"></div>
+          </div>
+          <div class="warn"><span aria-hidden="true">🔒</span><span data-t="warn"></span></div>
+          <div class="err" id="err1" role="alert"></div>
+          <div class="nav"><span></span><button type="button" class="btn pri mag" id="next1"><span data-t="next"></span> →</button></div>
+        </div>
+
+        <div class="step" data-step="2">
+          <div class="tog" id="anon" role="switch" aria-checked="true" tabindex="0"><span><b data-t="anonB"></b><span data-t="anonS"></span></span><span class="sw" aria-hidden="true"></span></div>
+          <div class="field" id="nameF" hidden><label for="nm"><span data-t="nm"></span> <small data-t="opt"></small></label><input type="text" id="nm" autocomplete="name"></div>
+          <div class="field"><label for="ph"><span data-t="ph"></span> <small data-t="opt"></small></label><input type="tel" id="ph" inputmode="tel" autocomplete="tel" placeholder="98765 43210"><div class="hint" data-t="phH"></div></div>
+          <div class="field"><label for="pl"><span data-t="pl"></span> <small data-t="opt"></small></label><input type="text" id="pl" list="dist" data-tp="plPh"><datalist id="dist"><option>Chennai</option><option>Coimbatore</option><option>Madurai</option><option>Tiruchirappalli</option><option>Salem</option><option>Tirunelveli</option><option>Vellore</option><option>Erode</option><option>Thanjavur</option><option>Puducherry</option></datalist></div>
+          <div class="field"><label><span data-t="age"></span> <small data-t="opt"></small></label><div class="chips" data-single="age"><button type="button" class="chip" aria-pressed="false">&lt; 25</button><button type="button" class="chip" aria-pressed="false">25–40</button><button type="button" class="chip" aria-pressed="false">40–60</button><button type="button" class="chip" aria-pressed="false">60+</button></div></div>
+          <div class="err" id="err2" role="alert"></div>
+          <div class="nav"><button type="button" class="back" data-back="1">← <span data-t="back"></span></button><button type="button" class="btn pri mag" id="next2"><span data-t="next"></span> →</button></div>
+        </div>
+
+        <div class="step" data-step="3">
+          <div class="field"><label data-t="typeL"></label><div class="chips" id="types"></div></div>
+          <label class="check"><input type="checkbox" id="c1"><span data-t="c1"></span></label>
+          <label class="check"><input type="checkbox" id="c2"><span data-t="c2"></span></label>
+          <input type="text" name="website" class="sr" tabindex="-1" autocomplete="off" aria-hidden="true">
+          <div class="ts"><i>✓</i> Cloudflare Turnstile · verified</div>
+          <div class="err" id="err3" role="alert"></div>
+          <div class="nav"><button type="button" class="back" data-back="2">← <span data-t="back"></span></button><button type="submit" class="btn pri mag" id="send"><span data-t="send"></span></button></div>
+        </div>
+
+        <div class="step" data-step="4">
+          <div class="thanks">
+            <div class="king" aria-hidden="true">♔</div>
+            <h3 data-t="tyH"></h3><p data-t="tyP"></p>
+            <div class="sid" id="sid">SSS-7K2Q</div>
+            <div class="sharebtns">
+              <a class="btn wa mag" id="waBtn" target="_blank" rel="noopener">WhatsApp</a>
+              <a class="btn sec mag" id="xBtn" target="_blank" rel="noopener">X</a>
+              <button type="button" class="btn sec mag" id="copyBtn" data-t="copy"></button>
+            </div>
+            <div class="safe" data-t="safe"></div>
+          </div>
+        </div>
+      </div>
+    </form>
+  </div>
+</section>
+
+<section class="how grain">
+  <div class="wrap">
+    <span class="spaced" style="display:block;margin-bottom:10px">how it works</span>
+    <h2 data-t="howH"></h2>
+    <div class="grid">
+      <div class="c"><div class="pc" aria-hidden="true">♙</div><h3 data-t="h1t"></h3><p data-t="h1p"></p></div>
+      <div class="c"><div class="pc" aria-hidden="true">♘</div><h3 data-t="h2t"></h3><p data-t="h2p"></p></div>
+      <div class="c"><div class="pc" aria-hidden="true">♔</div><h3 data-t="h3t"></h3><p data-t="h3p"></p></div>
+    </div>
+  </div>
+</section>
+
+<section class="dlg">
+  <div class="wrap">
+    <h2 data-t="dlgH"></h2>
+    <div class="row">
+      <div class="dcard"><span class="tag">dialogue-1.webp</span><q data-t="d1"></q><small>சதுரங்க வேட்டை (2014)</small></div>
+      <div class="dcard"><span class="tag">dialogue-2.webp</span><q data-t="d2"></q><small>சதுரங்க வேட்டை (2014)</small></div>
+      <div class="dcard"><span class="tag">dialogue-3.webp</span><q data-t="d3"></q><small>சதுரங்க வேட்டை (2014)</small></div>
+    </div>
+  </div>
+</section>
+
+<section class="faq grain">
+  <div class="wrap">
+    <h2 data-t="faqH" style="text-align:center"></h2>
+    <div class="list">
+      <details><summary data-t="q1"></summary><p data-t="a1"></p></details>
+      <details><summary data-t="q2"></summary><p data-t="a2"></p></details>
+      <details><summary data-t="q3"></summary><p data-t="a3"></p></details>
+      <details><summary data-t="q4"></summary><p data-t="a4"></p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="sos"><span data-t="sos1"></span> <b>1930</b> <span data-t="sos2"></span> <a href="https://cybercrime.gov.in" target="_blank" rel="noopener">cybercrime.gov.in</a></div>
+    <div class="bot"><span>© 2026 Aspire Ubuntu Films Private Limited · <a href="https://www.aspireubuntufilms.com/" target="_blank" rel="noopener">aspireubuntufilms.com</a> · <a href="https://www.hvinoth.com/" target="_blank" rel="noopener">hvinoth.com</a></span><span><a href="#" data-t="terms"></a> · <a href="#" data-t="privacy"></a></span></div>
+  </div>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+<script>
+{
+const T={
+ta:{preview:"வடிவமைப்பு முன்னோட்டம் — இங்கே அனுப்பப்படும் சம்பவங்கள் சேமிக்கப்படாது.",brandSub:"உங்க சம்பவம் சொல்லுங்க",
+h1pre:"உங்க வாழ்க்கையிலும்\u00a0ஒரு",h1name:"காந்தி பாபு",h1post:"வந்திருப்பார்!",tiles:[["கா","ந்","தி"],["பா","பு"]],
+lead:"உங்களை ஏமாற்றிய அந்த காந்தி பாபுவின் சம்பவத்தை எங்களோடு பகிர்ந்துகொள்ளுங்கள்.",
+prize:"சுவாரஸ்யமான சம்பவங்களுக்கு சிறப்புப் பரிசு காத்திருக்கிறது! 🎁",
+ctaRec:"குரலில் சொல்லுங்க",ctaWrite:"எழுதி அனுப்புங்க",t1:"பெயர் தேவையில்லை",t2:"3 நிமிடம் போதும்",t3:"தமிழ் அல்லது English",
+notscam:"ஏங்க... இது Scam இல்லை! 😄",movesK:"காந்தி பாபுவின் நகர்வுகள்",now:"இப்போது",
+n1a:"மெயில்",n1q:"உங்களுக்கு ஒரு கோடி லாட்டரி விழுந்திருக்கு!",n1p:"…என்று ஒரு மெயில் வந்து ஆசையைத் தூண்டி இருப்பார்.",
+n2a:"மெயில்",n2q:"பத்து லட்சம் மதிப்புள்ள பார்சல் ஏர்போர்ட்டில் காத்திருக்கு. கிளியரன்ஸுக்கு ஒரு லட்சம் கட்டுங்க.",n2p:"…என்று ஒரு மெயில் அனுப்பி இருப்பார்.",
+n3a:"அழைப்பு",n3q:"சார், உங்க கார்டு நம்பரையும் OTP-யையும் சொல்லுங்க.",n3p:"…என்று கால் செய்திருப்பார்.",decline:"நிராகரி",accept:"ஏற்க",
+n4a:"டெலிவரி",n4q:"உங்க ஆர்டர் டெலிவரி ஆயிடுச்சு!",n4p:"ஆன்லைனில் போன் ஆர்டர் பண்ணினால், பெட்டிக்குள் செங்கல் வச்சு அனுப்பி இருப்பார்.",
+seq:"சதுரங்க வேட்டையின் <b>Thematic Sequel</b> வரப்போகுது. அதுக்காகத்தான் இந்தப் போட்டி!",
+shH:"நீங்கள் ஸ்கேம் செய்யப்பட்ட கதையை எங்களிடம் சொல்லுங்கள்",shP:"மூன்று சின்ன படிகள். எப்போ வேணும்னாலும் பின்னால் போகலாம்.",
+s1:"சம்பவம்",s2:"நீங்கள்",s3:"அனுப்பு",mRec:"குரல் வடிவில்",mWrite:"எழுத்து வடிவில்",mUp:"Attachmentஆக",
+pH:"இதையெல்லாம் சொன்னா போதும்:",p1:"என்ன நடந்தது?",p2:"எப்படி அணுகினாங்க?",p3:"ஏன் நம்பினீங்க?",p4:"எப்போ புரிஞ்சது?",p5:"என்ன செஞ்சீங்க, எப்படி சரி பண்ணீங்க?",
+recIdle:"பட்டனைத் தொட்டு பேசத் தொடங்குங்க.",recLive:"பதிவாகிறது… நிதானமா பேசுங்க.",recPaused:"இடைநிறுத்தம். தொடர பட்டனைத் தொடுங்க.",recDone:"பதிவு தயார். கேட்டுப் பாருங்க.",recMin:"இன்னும் கொஞ்சம் பேசுங்க (குறைந்தது 10 வினாடி).",recMax:"3 நிமிடம் ஆயிடுச்சு. பதிவு சேமிக்கப்பட்டது.",
+pause:"இடைநிறுத்து",resume:"தொடர்",redo:"மீண்டும் பதிவு",redoQ:"இந்தப் பதிவை அழித்து மீண்டும் பதிவு செய்யவா?",
+denH:"மைக் அனுமதி கிடைக்கல.",denP:"பிரவுசர் முகவரிப் பட்டியில் உள்ள 🔒 குறியைத் தொட்டு Microphone-ஐ Allow செய்யுங்க. இல்லைன்னா எழுதியோ, வாட்ஸ்அப் வாய்ஸ் நோட்டை ஃபைலாகவோ அனுப்பலாம்.",
+storyPh:"உங்க சம்பவத்தை இங்கே எழுதுங்க… தமிழோ English-ஓ, எப்படி வேணும்னாலும்.",nudgeShort:"இன்னும் கொஞ்சம் சொல்லுங்களேன்?",nudgeOk:"நல்லா இருக்கு ✓",
+upB:"வாய்ஸ் நோட்டைத் தேர்ந்தெடுங்க",upS:"வாட்ஸ்அப் வாய்ஸ் நோட் (.opus), .m4a, .mp3 · 4 MB வரை",upBig:"ஃபைல் 4 MB-க்கு மேல் இருக்கு. சின்னதா அனுப்புங்க.",
+warn:"OTP, பாஸ்வேர்டு, வங்கிக் கணக்கு எண் எதையும் சேர்க்க வேண்டாம்.",next:"அடுத்து",back:"பின்னால்",
+e1:"சம்பவத்தைப் பதிவு செய்யுங்க அல்லது எழுதுங்க (குறைந்தது 30 எழுத்துகள்).",
+anonB:"பெயர் இல்லாமல் அனுப்புறேன்",anonS:"உங்க பெயர் எங்கேயும் காட்டப்படாது.",nm:"பெயர்",opt:"(விருப்பம்)",ph:"மொபைல் எண்",phH:"பரிசுக்குத் தேர்வானால் மட்டுமே அழைப்போம்.",pl:"ஊர்",plPh:"உதா: மதுரை",age:"வயது",
+e2:"மொபைல் எண் 10 இலக்கமாக இருக்க வேண்டும்.",
+typeL:"எந்த மாதிரி மோசடி?",c1:"என் சம்பவத்தை Aspire Ubuntu Films படிக்கவும், நான் எண் கொடுத்திருந்தால் என்னைத் தொடர்பு கொள்ளவும் சம்மதிக்கிறேன்.",c2:"என் பெயர் இல்லாமல், என் சம்பவத்தைப் படத்தின் விளம்பரங்களில் பயன்படுத்தலாம். (விருப்பம்)",
+e3:"தொடர, முதல் சம்மதத்தை டிக் செய்யுங்க.",send:"என் சம்பவத்தை அனுப்பு",sending:"அனுப்புகிறது…",
+tyH:"நன்றி. உங்க சம்பவம் எங்ககிட்ட வந்துடுச்சு.",tyP:"இதுதான் உங்க சம்பவ எண். பத்திரமா வெச்சுக்கோங்க.",copy:"லிங்க் காப்பி",copied:"லிங்க் காப்பி ஆச்சு",
+safe:"இப்போதுதான் பணம் போச்சா? உடனே 1930-க்கு அழையுங்க அல்லது cybercrime.gov.in-ல் புகார் செய்யுங்க.",
+waTxt:"என்னை ஏமாற்றிய காந்தி பாபுவின் சம்பவத்தைச் சொல்லிட்டேன். நீங்களும் சொல்லுங்க! #SSS",
+howH:"எப்படி வேலை செய்யுது?",h1t:"சம்பவத்தைச் சொல்லுங்க",h1p:"3 நிமிடம் வரை பேசுங்க, அல்லது எழுதுங்க. தமிழோ English-ஓ.",h2t:"படக்குழு படிக்கும்",h2p:"ஒவ்வொரு சம்பவத்தையும் படக்குழு கவனமா படிக்கும். பெயர் இல்லாமல்தான்.",h3t:"சிறப்புப் பரிசு",h3p:"சுவாரஸ்யமான சம்பவங்களுக்கு சிறப்புப் பரிசு காத்திருக்கிறது.",
+dlgH:"காந்தி பாபு சொல்றது இது…",d1:"[முதல் பாக வசனம் 1 — படக்குழு அனுப்பும்]",d2:"[முதல் பாக வசனம் 2]",d3:"[முதல் பாக வசனம் 3]",
+faqH:"கேள்விகள்",q1:"என் பெயர் வெளியே வருமா?",a1:"இல்லை. நீங்க பெயர் கொடுக்காம அனுப்பலாம். கொடுத்தாலும், உங்க அனுமதி இல்லாம எங்கேயும் காட்ட மாட்டோம்.",
+q2:"பரிசு எப்படித் தேர்வு செய்யப்படும்?",a2:"படக்குழு எல்லா சம்பவங்களையும் படித்து, சுவாரஸ்யமானவற்றைத் தேர்ந்தெடுக்கும். அதிர்ஷ்டக் குலுக்கல் இல்லை.",
+q3:"எந்த மொழியில் சொல்லலாம்?",a3:"தமிழ், English, அல்லது ரெண்டும் கலந்து. எப்படி வசதியோ அப்படி.",
+q4:"இது உண்மையான தளம்தானா?",a4:"ஏங்க... இது Scam இல்லை! இது Aspire Ubuntu Films-இன் அதிகாரப்பூர்வ போட்டி. நாங்க எப்போதும் OTP, பணம், வங்கி விவரம் கேட்க மாட்டோம்.",
+sos1:"பணம் போச்சா? உடனே அழையுங்க",sos2:"அல்லது புகார் செய்யுங்க:",terms:"போட்டி விதிமுறைகள்",privacy:"தனியுரிமை",
+types:["UPI / பேமெண்ட்","பேங்க் / OTP அழைப்பு","லாட்டரி / பரிசு","பார்சல் / கஸ்டம்ஸ்","ஆன்லைன் ஷாப்பிங்","டிஜிட்டல் அரெஸ்ட் / போலி போலீஸ்","வேலை வாய்ப்பு","முதலீடு / ட்ரேடிங்","லோன் ஆப்","MLM / சீட்டு / திட்டம்","காதல் / நட்பு","மற்றவை"],
+cues:["என்ன நடந்தது?","எப்படி அணுகினாங்க?","ஏன் நம்பினீங்க?","எப்போ புரிஞ்சது?","எப்படி சரி பண்ணீங்க?"]},
+en:{preview:"Design preview — incidents sent here are not saved.",brandSub:"Share Your Scam Story",
+h1pre:"There's been a",h1name:"Gandhi Babu",h1post:"in your life too!",tiles:[["G","A","N","D","H","I"],["B","A","B","U"]],
+lead:"Share what happened when a Gandhi Babu conned you.",
+prize:"A special prize awaits the most interesting incidents! 🎁",
+ctaRec:"Record it",ctaWrite:"Write it",t1:"No name needed",t2:"Takes 3 minutes",t3:"Tamil or English",
+notscam:"Relax… this is not a scam! 😄",movesK:"gandhi babu's moves",now:"now",
+n1a:"Mail",n1q:"You've won a ₹1 crore lottery!",n1p:"…a mail like this got your hopes up.",
+n2a:"Mail",n2q:"A parcel worth ₹10 lakh is waiting at the airport. Pay ₹1 lakh for clearance.",n2p:"…he sent you a mail like this.",
+n3a:"Incoming call",n3q:"Sir, please tell me your card number and OTP.",n3p:"…he called you like this.",decline:"Decline",accept:"Accept",
+n4a:"Delivery",n4q:"Your order has been delivered!",n4p:"You ordered a phone online, and he sent a brick in the box.",
+seq:"The <b>thematic sequel</b> to Sathuranga Vettai is coming. That's what this contest is for!",
+shH:"Tell us the story of how you were scammed",shP:"Three small steps. You can go back any time.",
+s1:"Incident",s2:"You",s3:"Send",mRec:"By voice",mWrite:"In writing",mUp:"As an attachment",
+pH:"Just tell us:",p1:"What happened?",p2:"How did they approach you?",p3:"Why did you trust them?",p4:"When did you realise?",p5:"What did you do, and how did you fix it?",
+recIdle:"Tap the button and start talking.",recLive:"Recording… take your time.",recPaused:"Paused. Tap the button to continue.",recDone:"Your recording is ready. Have a listen.",recMin:"Say a little more (at least 10 seconds).",recMax:"3 minutes reached. Your recording is saved.",
+pause:"Pause",resume:"Resume",redo:"Re-record",redoQ:"Delete this recording and start again?",
+denH:"We couldn't use your microphone.",denP:"Tap the 🔒 in your browser's address bar and allow Microphone. Or write it down, or send a WhatsApp voice note as a file.",
+storyPh:"Write what happened here… in Tamil or English, however you like.",nudgeShort:"Could you tell us a little more?",nudgeOk:"Looks good ✓",
+upB:"Choose a voice note",upS:"WhatsApp voice notes (.opus), .m4a, .mp3 · up to 4 MB",upBig:"That file is over 4 MB. Please send a shorter one.",
+warn:"Don't include OTPs, passwords or bank account numbers.",next:"Next",back:"Back",
+e1:"Record or write what happened first (at least 30 characters).",
+anonB:"Send without my name",anonS:"Your name won't be shown anywhere.",nm:"Name",opt:"(optional)",ph:"Mobile number",phH:"We'll only call you if you win.",pl:"Town / city",plPh:"e.g. Madurai",age:"Age",
+e2:"Please enter a 10-digit mobile number.",
+typeL:"What kind of scam was it?",c1:"I agree that Aspire Ubuntu Films can read what I share and contact me if I've given my number.",c2:"You may use my incident, without my name, in the film's promotions. (optional)",
+e3:"Please tick the first box to continue.",send:"Send it",sending:"Sending…",
+tyH:"Thank you. We've got your incident.",tyP:"This is your reference number. Keep it safe.",copy:"Copy link",copied:"Link copied",
+safe:"Lost money just now? Call 1930 right away or report at cybercrime.gov.in.",
+waTxt:"I shared how a Gandhi Babu conned me. Share yours! #SSS",
+howH:"How it works",h1t:"Tell us what happened",h1p:"Talk for up to 3 minutes, or write it. Tamil or English.",h2t:"The team reads it",h2p:"The film's team reads every incident carefully. Without your name.",h3t:"Special prize",h3p:"A special prize awaits the most interesting incidents.",
+dlgH:"What Gandhi Babu says…",d1:"[Dialogue 1 from Part 1 — from the client]",d2:"[Dialogue 2 from Part 1]",d3:"[Dialogue 3 from Part 1]",
+faqH:"Questions",q1:"Will my name be shown?",a1:"No. You can send without a name. Even if you give one, we won't show it without your permission.",
+q2:"How are winners chosen?",a2:"The team reads every incident and picks the most interesting ones. It isn't a lucky draw.",
+q3:"Which language can I use?",a3:"Tamil, English, or a mix of both. Whatever is comfortable.",
+q4:"Is this site genuine?",a4:"Relax… this is not a scam! It's Aspire Ubuntu Films' official contest. We will never ask for an OTP, money or bank details.",
+sos1:"Lost money? Call",sos2:"or report at",terms:"Contest terms",privacy:"Privacy",
+types:["UPI / payment","Bank or OTP call","Lottery / prize","Parcel / customs","Online shopping","Digital arrest / fake police","Job offer","Investment / trading","Loan app","MLM / chit / scheme","Romance / friendship","Other"],
+cues:["What happened?","How did they approach you?","Why did you trust them?","When did you realise?","How did you fix it?"]}
+};
+let L='ta';try{const s=localStorage.getItem('sss-lang');if(s==='en'||s==='ta')L=s}catch(e){}
+const $=(s,c=document)=>c.querySelector(s),$$=(s,c=document)=>[...c.querySelectorAll(s)];
+const t=k=>T[L][k];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pieces='♜♞♝♛♚♝♞♜♟♟♟';
+let typeSel=-1;
+function renderTiles(){
+  let n=0;
+  $('#tiles').innerHTML=t('tiles').map(w=>'<span class="w">'+w.map(g=>{const k=n%2===1;const p=pieces[n%pieces.length];n++;
+    return `<span class="tile${k?' k':''}">${g}<i>${n%3===0?p:''}</i></span>`}).join('')+'</span>').join('');
+}
+function render(){
+  document.documentElement.lang=L;
+  $$('[data-t]').forEach(e=>{const v=t(e.dataset.t);if(typeof v==='string'){if(e.dataset.t==='seq')e.innerHTML=v;else e.textContent=v}});
+  $$('[data-tp]').forEach(e=>e.placeholder=t(e.dataset.tp));
+  $$('.lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===L));
+  renderTiles();
+  $('#types').innerHTML=t('types').map((x,i)=>`<button type="button" class="chip" aria-pressed="${i===typeSel}">${x}</button>`).join('');
+  bindChips($('#types'),i=>typeSel=i);
+  updRecText();updNudge();
+  document.title=L==='ta'?'உங்க சம்பவம் சொல்லுங்க · #SSS':'Share Your Scam Story · #SSS';
+}
+$$('.lang button').forEach(b=>b.addEventListener('click',()=>{L=b.dataset.l;try{localStorage.setItem('sss-lang',L)}catch(e){}render();
+  if(window.gsap&&!reduce){gsap.from('.tile',{rotateY:90,opacity:0,stagger:.05,duration:.5,ease:'back.out(2)'});gsap.from('.pre,.post,.lead',{opacity:0,y:8,duration:.4,stagger:.05})}}));
+function bindChips(box,cb){$$('.chip',box).forEach((c,i)=>c.addEventListener('click',()=>{$$('.chip',box).forEach(x=>x.setAttribute('aria-pressed','false'));c.setAttribute('aria-pressed','true');cb&&cb(i);
+  if(window.gsap)gsap.fromTo(c,{scale:.9},{scale:1,duration:.4,ease:'back.out(3)'})}))}
+bindChips($('[data-single=age]'));
+function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2600)}
+
+/* steps */
+let step=1,mode='write';
+function go(n){
+  const cur=$(`.step[data-step="${step}"]`),nx=$(`.step[data-step="${n}"]`);const dir=n>step?1:-1;step=n;
+  $$('.steps li').forEach(li=>{const s=+li.dataset.s;li.classList.toggle('on',s===n)});
+  cur.classList.remove('on');nx.classList.add('on');
+  if(window.gsap&&!reduce){gsap.from(nx,{x:40*dir,opacity:0,duration:.45,ease:'power3.out'});
+    const p=$(`.steps li[data-s="${Math.min(n,3)}"] .pc`);if(p)gsap.fromTo(p,{y:-14,rotate:-20},{y:0,rotate:0,duration:.6,ease:'bounce.out'})}
+  $('#form').scrollIntoView({behavior:reduce?'auto':'smooth',block:'start'});track('step_view',{n});
+}
+function setMode(m){mode=m;$$('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));$$('.mode').forEach(x=>x.classList.toggle('on',x.dataset.mode===m));$('#err1').textContent='';
+  if(m==='write')setTimeout(()=>$('#story').focus({preventScroll:true}),50)}
+$$('.seg button').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.m)));
+$$('[data-go]').forEach(a=>a.addEventListener('click',()=>{setMode(a.dataset.go);track('cta_click',{mode:a.dataset.go})}));
+$$('[data-back]').forEach(b=>b.addEventListener('click',()=>go(+b.dataset.back)));
+const story=$('#story');
+function updNudge(){const n=story.value.trim().length;$('#chars').textContent=story.value.length;$('#nudge').textContent=n===0?'':n<80?t('nudgeShort'):t('nudgeOk')}
+story.addEventListener('input',()=>{if(story.value.length>5000)story.value=story.value.slice(0,5000);updNudge();saveDraft()});
+let upFile=null;
+$('#fileIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;if(f.size>4*1024*1024){toast(t('upBig'));e.target.value='';return}
+  upFile=f;$('#fileName').textContent='🎧 '+f.name+' · '+(f.size/1024/1024).toFixed(1)+' MB';$('#drop').classList.add('on')});
+
+/* recorder */
+const rec=$('#rec'),recbtn=$('#recbtn'),cv=$('#wave'),cx=cv.getContext('2d');
+let mr=null,chunks=[],stream=null,ac=null,an=null,state='idle',secs=0,tick=null,blob=null,raf=0,cueI=0,cueT=null;
+const MAX=180,MIN=10;
+const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function updRecText(){const m={idle:'recIdle',recording:'recLive',paused:'recPaused',recorded:'recDone'}[state];if(m)$('#recst').textContent=t(m);
+  $('#pause').textContent=state==='paused'?t('resume'):t('pause');if(!$('#redo').dataset.ask)$('#redo').textContent=t('redo');$('#cue').textContent='💬 '+t('cues')[cueI%5]}
+function drawIdle(){cx.clearRect(0,0,cv.width,cv.height);const n=32,w=cv.width/n;for(let i=0;i<n;i++){const h=6+Math.sin(i*.6)*3;cx.fillStyle='#cfc9bd';cx.fillRect(i*w+w*.25,(cv.height-h)/2,w*.5,h)}}
+function draw(){if(!an)return;const d=new Uint8Array(an.frequencyBinCount);an.getByteFrequencyData(d);cx.clearRect(0,0,cv.width,cv.height);const n=32,w=cv.width/n;
+  for(let i=0;i<n;i++){const v=d[Math.floor(i*d.length/n/1.6)]/255;const h=Math.max(6,v*cv.height*.95);cx.fillStyle=state==='recording'?(i%2?'#b99d62':'#0d0d0d'):'#5f5a52';cx.fillRect(i*w+w*.25,(cv.height-h)/2,w*.5,h)}
+  raf=requestAnimationFrame(draw)}
+drawIdle();
+function pickType(){for(const m of['audio/webm;codecs=opus','audio/mp4','audio/webm'])if(window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return''}
+async function start(){
+  if(!navigator.mediaDevices||!window.MediaRecorder){$('#denied').classList.add('on');return}
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){$('#denied').classList.add('on');track('mic_denied');return}
+  $('#denied').classList.remove('on');const type=pickType();mr=new MediaRecorder(stream,type?{mimeType:type,audioBitsPerSecond:32000}:{});chunks=[];
+  mr.ondataavailable=e=>e.data.size&&chunks.push(e.data);
+  mr.onstop=()=>{blob=new Blob(chunks,{type:mr.mimeType||'audio/webm'});const a=$('#play');a.src=URL.createObjectURL(blob);a.hidden=false;stream.getTracks().forEach(x=>x.stop());cancelAnimationFrame(raf);drawIdle();if(ac)ac.close();ac=an=null};
+  ac=new (window.AudioContext||window.webkitAudioContext)();an=ac.createAnalyser();an.fftSize=256;ac.createMediaStreamSource(stream).connect(an);
+  mr.start(1000);state='recording';secs=0;rec.classList.add('live');$('#recic').textContent='■';recbtn.setAttribute('aria-label','Stop recording');
+  $('#pause').hidden=false;$('#redo').hidden=true;$('#play').hidden=true;
+  tick=setInterval(()=>{if(state!=='recording')return;secs++;$('#tm').textContent=fmt(secs);if(secs>=MAX){toast(t('recMax'));stop()}},1000);
+  cueI=0;cueT=setInterval(()=>{cueI++;updRecText();if(window.gsap)gsap.from('#cue',{y:8,opacity:0,duration:.4})},20000);draw();updRecText();track('story_started',{mode:'record'});
+}
+function stop(){if(!mr)return;if(secs<MIN){$('#recst').textContent=t('recMin');if(window.gsap)gsap.fromTo('#recst',{x:-6},{x:0,duration:.4,ease:'elastic.out(1,.3)'});return}
+  clearInterval(tick);clearInterval(cueT);mr.stop();state='recorded';rec.classList.remove('live');$('#recic').textContent='🎙';recbtn.setAttribute('aria-label','Recording done');
+  $('#pause').hidden=true;$('#redo').hidden=false;updRecText();track('story_completed',{mode:'record',secs})}
+recbtn.addEventListener('click',()=>{if(state==='idle')start();else if(state==='recording'||state==='paused')stop();else toast(t('recDone'))});
+$('#pause').addEventListener('click',()=>{if(!mr)return;if(state==='recording'){mr.pause();state='paused'}else if(state==='paused'){mr.resume();state='recording'}updRecText()});
+$('#redo').addEventListener('click',()=>{const b=$('#redo');if(!b.dataset.ask){b.dataset.ask=1;b.textContent=t('redoQ');setTimeout(()=>{delete b.dataset.ask;updRecText()},4000);return}
+  delete b.dataset.ask;blob=null;state='idle';secs=0;$('#tm').textContent='0:00';$('#play').hidden=true;b.hidden=true;updRecText()});
+
+/* validation */
+$('#next1').addEventListener('click',()=>{const ok=(mode==='record'&&blob)||(mode==='write'&&story.value.trim().length>=30)||(mode==='upload'&&upFile);
+  if(!ok){$('#err1').textContent=t('e1');shake('#next1');return}$('#err1').textContent='';go(2);track('details_viewed')});
+const anon=$('#anon');
+function setAnon(v){anon.setAttribute('aria-checked',v);$('#nameF').hidden=v;saveDraft()}
+anon.addEventListener('click',()=>setAnon(anon.getAttribute('aria-checked')!=='true'));
+anon.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();anon.click()}});
+$('#next2').addEventListener('click',()=>{const p=$('#ph').value.replace(/\D/g,'').replace(/^91(?=\d{10}$)/,'');if(p&&p.length!==10){$('#err2').textContent=t('e2');shake('#next2');return}$('#err2').textContent='';go(3)});
+$('#form').addEventListener('submit',e=>{e.preventDefault();if(!$('#c1').checked){$('#err3').textContent=t('e3');shake('#send');return}
+  $('#err3').textContent='';const b=$('#send');b.disabled=true;b.textContent=t('sending');track('submit_clicked');
+  setTimeout(()=>{const A='ABCDEFGHJKMNPQRSTUVWXYZ23456789';let id='SSS-';for(let i=0;i<4;i++)id+=A[Math.random()*A.length|0];
+    $('#sid').textContent=id;b.disabled=false;b.textContent=t('send');const url=location.href.split('#')[0];const msg=encodeURIComponent(t('waTxt')+' '+url);
+    $('#waBtn').href='https://wa.me/?text='+msg;$('#xBtn').href='https://x.com/intent/post?text='+msg;try{localStorage.removeItem('sss-draft')}catch(e){}
+    go(4);burst();track('submit_success',{mode,lang:L})},1100)});
+$('#copyBtn').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(location.href.split('#')[0]);toast(t('copied'))}catch(e){toast(location.href.split('#')[0])}});
+function shake(s){if(window.gsap&&!reduce)gsap.fromTo(s,{x:-8},{x:0,duration:.5,ease:'elastic.out(1,.3)'})}
+function burst(){if(!window.gsap||reduce)return;const r=$('.thanks .king').getBoundingClientRect();
+  '♟♞♝♜♛♙♘♗'.split('').forEach((g,i)=>{const s=document.createElement('span');s.className='burst';s.textContent=g;s.style.left=r.left+r.width/2+'px';s.style.top=r.top+r.height/2+'px';s.style.color=i%2?'#b99d62':'#0d0d0d';document.body.append(s);
+    const a=i/8*Math.PI*2;gsap.to(s,{x:Math.cos(a)*120,y:Math.sin(a)*90-30,rotate:gsap.utils.random(-90,90),opacity:0,duration:1.3,ease:'power3.out',onComplete:()=>s.remove()})});
+  gsap.from('.thanks .king',{scale:0,rotate:-30,duration:.9,ease:'back.out(2.5)'})}
+function saveDraft(){try{localStorage.setItem('sss-draft',JSON.stringify({s:story.value,n:$('#nm').value,p:$('#ph').value,pl:$('#pl').value,a:anon.getAttribute('aria-checked')}))}catch(e){}}
+['#nm','#ph','#pl'].forEach(s=>$(s).addEventListener('input',saveDraft));
+try{const d=JSON.parse(localStorage.getItem('sss-draft')||'null');if(d){story.value=d.s||'';$('#nm').value=d.n||'';$('#ph').value=d.p||'';$('#pl').value=d.pl||'';setAnon(d.a!=='false')}}catch(e){}
+function track(ev,p){/* wire to Vercel Analytics in the build */ if(window.console)console.debug('[track]',ev,p||{})}
+
+render();
+
+/* motion: the poster assembling, then Gandhi Babu's moves arriving one by one */
+if(window.gsap&&!reduce){
+  const tl=gsap.timeline({defaults:{ease:'expo.out'}});
+  tl.from('header.top .wrap > *',{y:-14,opacity:0,stagger:.08,duration:.7})
+    .from('.a1',{opacity:0,letterSpacing:'.9em',duration:1.2},'<.1')
+    .from('.a2',{y:20,opacity:0,duration:.8},'<.2')
+    .from('.tile',{rotateY:90,opacity:0,y:20,stagger:.07,duration:.7,ease:'back.out(1.8)'},'<.15')
+    .from('.a3',{y:20,opacity:0,duration:.8},'-=.3')
+    .from('.a4',{y:18,opacity:0,stagger:.1,duration:.7},'<.15')
+    .from('.a5',{y:18,opacity:0,stagger:.08,duration:.7},'<.1')
+    .from('.a6',{scale:2.2,opacity:0,rotate:-12,duration:.5,ease:'back.out(3)'},'<.3');
+  const notes=$$('.note');
+  gsap.set(notes,{opacity:0,y:-30,scale:.96});
+  gsap.set('.moves .spaced',{opacity:0});
+  tl.to('.moves .spaced',{opacity:1,duration:.6},.6);
+  notes.forEach((n,i)=>{
+    tl.to(n,{opacity:1,y:0,scale:1,duration:.6,ease:'back.out(1.6)'},.9+i*.55)
+      .fromTo(n,{x:0},{x:4,yoyo:true,repeat:3,duration:.05,ease:'none'},'>-.1')
+      .to($('.x',n),{opacity:1,scale:1,duration:.35,ease:'back.out(3)'},2.9+i*.25);
+  });
+  tl.fromTo('.x',{scale:2.2},{scale:1,duration:.01},0);
+  // call card keeps ringing
+  gsap.to('.note.call .ic',{rotate:12,yoyo:true,repeat:-1,duration:.08,repeatDelay:1.2,ease:'none',delay:3.5});
+  // tiles: hover flips like a chess piece being picked up
+  $('#tiles').addEventListener('pointerover',e=>{const tile=e.target.closest('.tile');if(tile)gsap.fromTo(tile,{y:0},{y:-8,yoyo:true,repeat:1,duration:.18,ease:'power2.out'})});
+  const io=new IntersectionObserver(es=>es.forEach(en=>{if(!en.isIntersecting)return;io.unobserve(en.target);gsap.fromTo(en.target,{y:30,opacity:0},{y:0,opacity:1,duration:.9,ease:'expo.out'})}),{threshold:.15});
+  $$('.seq p,.sh-head,.panel,.how .c,.dcard,details,.how h2,.dlg h2,.faq h2').forEach(el=>{gsap.set(el,{opacity:0});io.observe(el)});
+  $$('.mag').forEach(el=>{el.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse')return;const r=el.getBoundingClientRect();gsap.to(el,{x:(e.clientX-r.left-r.width/2)*.18,y:(e.clientY-r.top-r.height/2)*.25,duration:.4})});
+    el.addEventListener('pointerleave',()=>gsap.to(el,{x:0,y:0,duration:.7,ease:'elastic.out(1,.4)'}))});
+  gsap.to('#recbtn',{scale:1.04,yoyo:true,repeat:-1,duration:1.4,ease:'sine.inOut'});
+}
+}
+</script>
+</body>
+</html>

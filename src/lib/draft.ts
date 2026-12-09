@@ -28,7 +28,7 @@ const MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 export function emptyDraft(): Draft {
   return {
     v: 1,
-    mode: "record",
+    mode: "write",
     text: "",
     anonymous: true,
     name: "",

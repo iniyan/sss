@@ -10,6 +10,7 @@ export type FunnelEvent =
   | "cta_click"
   | "story_started"
   | "story_completed"
+  | "step_view"
   | "details_viewed"
   | "submit_clicked"
   | "submit_success"

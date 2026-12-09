@@ -27,7 +27,7 @@ export function LangProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     document.documentElement.lang = lang;
-    document.title = dictionaries[lang].meta.title;
+    document.title = dictionaries[lang].metaTitle;
   }, [lang]);
 
   const setLang = useCallback((l: Lang) => {
