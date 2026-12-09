@@ -1,12 +1,13 @@
+import "server-only";
+
 /** Server-side Cloudflare Turnstile verification. */
 export async function verifyTurnstile(token: string, ip: string | null): Promise<boolean> {
   const secret = process.env.TURNSTILE_SECRET_KEY;
   if (!secret) {
-    if (process.env.NODE_ENV === "production" && !process.env.MOCK_BACKEND) {
-      console.error("[turnstile] TURNSTILE_SECRET_KEY missing in production: rejecting");
-      return false;
-    }
-    return true; // local development without keys
+    // Skipped until TURNSTILE_SECRET_KEY is set, so the first deploy works before
+    // Turnstile is configured. The honeypot, timing check and rate limit still apply.
+    if (process.env.NODE_ENV === "production") console.warn("[turnstile] TURNSTILE_SECRET_KEY not set: check skipped");
+    return true;
   }
   if (!token) return false;
   try {
