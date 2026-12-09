@@ -1,0 +1,120 @@
+@import "tailwindcss";
+@import "../styles/tokens.css";
+
+@theme inline {
+  --color-ink: var(--ink);
+  --color-ivory: var(--ivory);
+  --color-board: var(--board);
+  --color-rupee: var(--rupee);
+  --color-rupee-deep: var(--rupee-deep);
+  --color-alert: var(--alert);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-paper: var(--paper);
+  --font-display: var(--font-display);
+  --font-body: var(--font-body);
+}
+
+html {
+  background: var(--ivory);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
+body {
+  font-family: var(--font-body);
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  line-height: var(--lh-head);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+html[lang="ta"] h1, html[lang="ta"] h2, html[lang="ta"] h3 { letter-spacing: 0; }
+
+:focus-visible {
+  outline: 3px solid var(--rupee);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+::selection { background: var(--board); }
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  min-height: var(--tap);
+  padding: 0.75rem 1.4rem;
+  border-radius: 999px;
+  font-weight: 700;
+  font-size: 17px;
+  line-height: 1.35;
+  text-align: center;
+  /* Only colours transition: GSAP owns transform on .btn (magnetic). */
+  transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn-primary { background: var(--rupee); color: #fff; box-shadow: 0 8px 20px -10px rgb(31 111 92 / 0.8); }
+.btn-primary:hover:not(:disabled) { background: var(--rupee-deep); }
+.btn-ink { background: var(--ink); color: var(--ivory); box-shadow: 0 8px 20px -12px rgb(17 17 17 / 0.7); }
+.btn-ink:hover:not(:disabled) { background: #2a2a2a; }
+.btn-ghost { background: transparent; color: var(--ink); border: 1.5px solid var(--ink); }
+.btn-ghost:hover:not(:disabled) { background: rgb(17 17 17 / 0.05); }
+.btn-quiet { background: transparent; color: var(--ink); padding-inline: 0.75rem; text-decoration: underline; text-underline-offset: 4px; }
+
+/* ---------- Fields ---------- */
+.field {
+  width: 100%;
+  min-height: var(--tap);
+  padding: 0.75rem 1rem;
+  border-radius: var(--radius-sm);
+  border: 1.5px solid var(--line);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 17px;
+  line-height: var(--lh-body);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.field:focus { outline: none; border-color: var(--rupee); box-shadow: 0 0 0 3px rgb(31 111 92 / 0.18); }
+.field[aria-invalid="true"] { border-color: var(--alert); }
+.field::placeholder { color: #9a9284; }
+
+.label { display: block; font-weight: 700; margin-bottom: 0.35rem; }
+.help { color: var(--muted); font-size: var(--fs-small); }
+.error-text { color: var(--alert); font-size: var(--fs-small); font-weight: 600; }
+
+/* ---------- Chess chequer (used sparingly) ---------- */
+.chequer {
+  background-color: var(--ivory);
+  background-image: conic-gradient(var(--ink) 25%, transparent 0 50%, var(--ink) 0 75%, transparent 0);
+  background-size: 28px 28px;
+}
+
+/* ---------- Intro (progressive enhancement) ----------
+   With JS and motion allowed, an inline script adds html.motion before paint, so
+   intro elements start hidden. GSAP adds html.intro-ready as it takes over. If
+   GSAP never runs, the fallback animation reveals everything after 2.5 s.
+   Without JS (or with reduced motion) nothing is ever hidden. */
+html.motion:not(.intro-ready) [data-word],
+html.motion:not(.intro-ready) [data-intro] {
+  opacity: 0;
+  animation: sss-reveal 0.3s ease-out 2.5s forwards;
+}
+@keyframes sss-reveal { to { opacity: 1; } }
+
+.sr-only-focusable:not(:focus) {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap;
+}
