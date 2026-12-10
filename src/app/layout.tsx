@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Manrope, Noto_Sans_Tamil } from "next/font/google";
+import Script from "next/script";
 import { Analytics } from "@vercel/analytics/next";
 import { LangProvider } from "@/components/LangProvider";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -47,6 +48,15 @@ const bootScript = `(function(){try{var d=document.documentElement;var l=localSt
   LANG_STORAGE_KEY,
 )});if(l==="en"||l==="ta")d.lang=l;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("motion")}catch(e){}})();`;
 
+/**
+ * Google Tag Manager (Google Analytics runs inside it). Production builds only, so
+ * local dev visits don't count. Loaded after hydration to keep it off the LCP path.
+ * The `gtm.start` push is the standard GTM init that lets Page View triggers fire.
+ */
+const GTM_ID = "GTM-TLFBNMRD";
+const loadGtm = process.env.NODE_ENV === "production";
+const gtmInit = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html
@@ -58,6 +68,17 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
+        {loadGtm && (
+          <noscript>
+            <iframe
+              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
+              height="0"
+              width="0"
+              style={{ display: "none", visibility: "hidden" }}
+              title="Google Tag Manager"
+            />
+          </noscript>
+        )}
         <LangProvider>
           <SiteHeader />
           <main id="main">{children}</main>
@@ -65,6 +86,12 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toast />
         </LangProvider>
         <Analytics />
+        {loadGtm && (
+          <>
+            <Script id="gtm-init" strategy="afterInteractive">{gtmInit}</Script>
+            <Script id="gtm" strategy="afterInteractive" src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`} />
+          </>
+        )}
       </body>
     </html>
   );
