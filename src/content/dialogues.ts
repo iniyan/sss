@@ -1,6 +1,6 @@
 /**
- * Dialogue cards from Sathuranga Vettai (2014), shown in the "What Gandhi Babu says…"
- * strip. Add, remove or reorder entries here; no component changes needed.
+ * Dialogue cards from Sathuranga Vettai (2014), shown as pinned prints on the
+ * "What Gandhi Babu says…" board. Add, remove or reorder entries here; no component changes needed.
  *
  * - `ta` / `en`: the line (used as the card's caption when there is no image, and as
  *   alt text when there is one, since the image already shows the words).
@@ -19,13 +19,6 @@ export const dialogues: Dialogue[] = [
     ta: "ஒருத்தன ஏமாத்தணும்னா அவன்கிட்ட கருணைய எதிர்பார்க்கக் கூடாது. அவன் ஆசைய தூண்டணும்.",
     en: "If you want to con someone, don't expect mercy from him. Stoke his greed.",
     image: "/images/dialogue-1.webp",
-    width: 1080,
-    height: 1080,
-  },
-  {
-    ta: "நான் யாரையும் ஏமாத்தலை, ஏமாறத் தயாரா இருந்தவங்களுக்கு ஒரு வாய்ப்பு தந்தேன்.",
-    en: "I didn't con anyone. I just gave a chance to people who were ready to be conned.",
-    image: "/images/dialogue-2.webp",
     width: 1080,
     height: 1080,
   },
