@@ -46,27 +46,23 @@ export function Dialogues() {
         <h2 id="dlg-h" data-reveal>
           {d.dlgH}
         </h2>
-        <div className="row" role="list" tabIndex={0} aria-labelledby="dlg-h">
-          {dialogues.map((x, i) =>
-            x.image ? (
-              <figure className="dcard img" key={i} role="listitem" data-reveal>
+        <div className="board">
+          {dialogues.map((x, i) => (
+            <figure className={x.image ? "pol" : "pol txt"} key={i} data-reveal>
+              {x.image ? (
                 <Image
                   src={x.image}
                   alt={x[lang]}
                   width={x.width ?? 1080}
                   height={x.height ?? 1350}
-                  sizes="(max-width: 860px) 80vw, 440px"
-                  style={{ aspectRatio: `${x.width ?? 1080} / ${x.height ?? 1350}` }}
+                  sizes="(max-width: 600px) 86vw, (max-width: 900px) 44vw, 360px"
                 />
-                <small>{d.dlgFrom}</small>
-              </figure>
-            ) : (
-              <figure className="dcard" key={i} role="listitem" data-reveal>
+              ) : (
                 <q>{x[lang]}</q>
-                <small>{d.dlgFrom}</small>
-              </figure>
-            ),
-          )}
+              )}
+              <figcaption>{d.dlgFrom}</figcaption>
+            </figure>
+          ))}
         </div>
       </div>
     </section>
