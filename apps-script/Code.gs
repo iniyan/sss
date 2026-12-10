@@ -1,440 +1,278 @@
 /**
- * Share Your Scam Story (#SSS): Google Apps Script backend.
+ * Share Your Scam Story (#SSS) — Google Apps Script backend
+ * Stores each submission as a row in a Google Sheet and voice notes in a private Drive folder.
+ * Called only by the website's server (/api/submit on Vercel), protected by a shared secret.
  *
- * The Vercel route /api/submit is the only caller. It POSTs JSON with a shared
- * secret; this script writes one row per story to the "Submissions" sheet and
- * saves voice notes to a private Drive folder. It runs as the owner account
- * ("Execute as: Me"), so files land in the owner's Drive, never public.
+ * Script Properties required (Project Settings → Script Properties):
+ *   SECRET        long random string, same value as APPS_SCRIPT_SECRET in Vercel
+ *   SHEET_ID      ID of the "SSS — Submissions" spreadsheet
+ *   FOLDER_ID     ID of the private "SSS Voice Notes" Drive folder
+ *   GROQ_API_KEY  Groq API key (used by retryPending for failed/pending transcriptions)
  *
- * Script Properties (Project Settings → Script Properties):
- *   SECRET        same long random string as APPS_SCRIPT_SECRET in Vercel
- *   SHEET_ID      the spreadsheet id (from its URL: /d/<SHEET_ID>/edit)
- *   FOLDER_ID     the Drive folder id for voice notes (from its URL: /folders/<FOLDER_ID>)
- *   GROQ_API_KEY  used by retryPending() to re-transcribe failed voice notes
- *
- * Run once from the editor: setup(), then installTriggers(). See README.md.
+ * After pasting a new version: Deploy → Manage deployments → edit → Version: New version → Deploy.
  */
 
-// ---------------------------------------------------------------------------
-// Configuration
-// ---------------------------------------------------------------------------
-
 var SHEET_NAME = 'Submissions';
-var STATS_NAME = 'Stats';
-var TZ = 'Asia/Kolkata';
-
-/** PRD §9 columns, in this exact order. `retries` is an extra hidden column. */
-var COLUMNS = [
-  'submitted_at', 'id', 'mode', 'ui_lang', 'anonymous', 'name', 'mobile', 'place',
-  'age_range', 'scam_type', 'story_text', 'audio_url', 'audio_seconds', 'transcript',
-  'transcript_en', 'detected_lang', 'transcription_status', 'consent_contact',
-  'consent_promo', 'source', 'user_agent', 'review_status', 'team_notes', 'retries'
+var COLS = [
+  'submitted_at', 'id', 'mode', 'ui_lang', 'anonymous', 'name', 'mobile', 'place', 'age_range',
+  'scam_type', 'story_text', 'audio_url', 'audio_seconds', 'transcript', 'transcript_en',
+  'detected_lang', 'transcription_status', 'consent_contact', 'consent_promo', 'source',
+  'user_agent', 'review_status', 'team_notes', 'retries', 'audio_file_id'
 ];
-var COL = {};
-COLUMNS.forEach(function (name, i) { COL[name] = i + 1; });
+var ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O/1/I/L
+var RATE_LIMIT_PER_HOUR = 5; // stories per visitor per hour, shared by every Vercel instance
+var PENDING_GRACE_MS = 5 * 60 * 1000; // the website transcribes new voice notes itself; retry only after this
+var AUDIO_EXT = { 'audio/webm': 'webm', 'audio/ogg': 'ogg', 'audio/opus': 'opus', 'audio/mp4': 'm4a',
+  'audio/x-m4a': 'm4a', 'audio/aac': 'aac', 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/wav': 'wav', 'audio/x-wav': 'wav' };
 
-var REVIEW_STATUSES = ['new', 'read', 'shortlist', 'winner', 'reject'];
-var MODES = ['text', 'voice', 'upload'];
-var SCAM_TYPES = ['upi', 'bank_otp', 'digital_arrest', 'job', 'investment', 'loan_app',
-  'shopping', 'lottery', 'parcel_customs', 'mlm', 'romance', 'other'];
+function props_() { return PropertiesService.getScriptProperties(); }
+function sheet_() { return SpreadsheetApp.openById(props_().getProperty('SHEET_ID')).getSheetByName(SHEET_NAME); }
+function json_(obj) { return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON); }
+function col_(name) { return COLS.indexOf(name) + 1; }
 
-/** Same alphabet as src/lib/id.ts (no 0/O, 1/I/L, 5/S, 8/B, Z). Keep in sync. */
-var ID_ALPHABET = '234679ACDEFGHJKMNPQRTUVWXY';
-
-var RATE_LIMIT_PER_HOUR = 5;
-var MAX_RETRIES = 3;
-var CELL_LIMIT = 49000; // Sheets allows 50,000 characters per cell
-var GROQ_BASE = 'https://api.groq.com/openai/v1/audio/';
-var GROQ_MODEL = 'whisper-large-v3';
-
-function props_() {
-  return PropertiesService.getScriptProperties();
-}
-
-function sheet_() {
-  var ss = SpreadsheetApp.openById(props_().getProperty('SHEET_ID'));
-  var sh = ss.getSheetByName(SHEET_NAME);
-  if (!sh) throw new Error('Run setup() first: sheet "' + SHEET_NAME + '" not found');
-  return sh;
-}
-
-function json_(obj) {
-  return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
-}
-
-// ---------------------------------------------------------------------------
-// Web app entry points
-// ---------------------------------------------------------------------------
-
-function doGet() {
-  return json_({ ok: false });
+/** Stop spreadsheet formula injection: text starting with = + - @ is stored as plain text. */
+function safe_(v) {
+  if (v === null || v === undefined) return '';
+  if (typeof v === 'boolean' || typeof v === 'number') return v;
+  var s = String(v).slice(0, 50000);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
 }
 
 function doPost(e) {
-  var body;
   try {
-    body = JSON.parse((e && e.postData && e.postData.contents) || '{}');
+    var body = JSON.parse(e.postData.contents || '{}');
+    if (!body.secret || body.secret !== props_().getProperty('SECRET')) return json_({ ok: false });
+    if (body.action === 'create') return json_(create_(body));
+    if (body.action === 'update') return json_(update_(body));
+    if (body.action === 'count') return json_(count_());
+    return json_({ ok: false, error: 'unknown action' });
   } catch (err) {
-    return json_({ ok: false });
-  }
-
-  // Reject anything without the shared secret, with no details.
-  var secret = props_().getProperty('SECRET');
-  if (!secret || typeof body.secret !== 'string' || !safeEquals_(body.secret, secret)) {
-    return json_({ ok: false });
-  }
-
-  try {
-    switch (body.action) {
-      case 'create': return json_(create_(body));
-      case 'update': return json_(update_(body));
-      case 'count': return json_({ ok: true, count: count_() });
-      default: return json_({ ok: false });
-    }
-  } catch (err) {
-    console.error(body.action + ' failed: ' + (err && err.stack || err));
-    return json_({ ok: false, error: 'server' });
+    console.error(err);
+    return json_({ ok: false, error: 'server error' });
   }
 }
 
-/** Compare without returning early, so timing doesn't reveal the secret. */
-function safeEquals_(a, b) {
-  if (a.length !== b.length) return false;
-  var diff = 0;
-  for (var i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
+function newId_(existing) {
+  for (var tries = 0; tries < 50; tries++) {
+    var id = 'SSS-';
+    for (var i = 0; i < 4; i++) id += ID_ALPHABET.charAt(Math.floor(Math.random() * ID_ALPHABET.length));
+    if (!existing[id]) return id;
+  }
+  throw new Error('could not create unique id');
 }
-
-// ---------------------------------------------------------------------------
-// create
-// ---------------------------------------------------------------------------
 
 function create_(body) {
   var f = body.fields || {};
-
-  // Second rate-limit check, shared across all Vercel instances (salted IP hash only).
-  if (body.ip_hash && rateLimited_(String(body.ip_hash))) {
-    return { ok: false, error: 'rate_limited' };
-  }
-
+  // FIX 1: per-visitor limit across all Vercel instances. ip_hash is a salted hash, never the raw IP.
+  if (body.ip_hash && rateLimited_(String(body.ip_hash))) return { ok: false, error: 'rate_limited' };
+  var sh = sheet_();
   var lock = LockService.getScriptLock();
-  lock.waitLock(25000);
+  lock.waitLock(20000);
   try {
-    var sh = sheet_();
-    var id = uniqueId_(sh);
-    var now = new Date();
+    var existing = {};
+    var last = sh.getLastRow();
+    if (last > 1) sh.getRange(2, col_('id'), last - 1, 1).getValues().forEach(function (r) { existing[r[0]] = true; });
+    var id = newId_(existing);
 
-    // Save the voice note first, so the row never points at a missing file.
-    var audioUrl = '';
+    var audioUrl = '', audioFileId = '';
     if (body.audio && body.audio.base64) {
-      audioUrl = saveAudio_(id, now, body.audio);
+      var mime = String(body.audio.mimeType || 'audio/webm').split(';')[0];
+      var ext = AUDIO_EXT[mime] || (body.audio.filename || '').split('.').pop() || 'webm';
+      var stamp = Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyyMMdd-HHmmss');
+      var blob = Utilities.newBlob(Utilities.base64Decode(body.audio.base64), mime, id + '_' + stamp + '.' + ext);
+      var file = DriveApp.getFolderById(props_().getProperty('FOLDER_ID')).createFile(blob);
+      audioUrl = file.getUrl();
+      audioFileId = file.getId();
     }
 
-    var hasAudio = !!audioUrl;
     var row = {
-      submitted_at: now,
+      submitted_at: Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyy-MM-dd HH:mm:ss'),
       id: id,
-      mode: pick_(f.mode, MODES, 'text'),
-      ui_lang: f.ui_lang === 'en' ? 'en' : 'ta',
+      mode: f.mode, ui_lang: f.ui_lang,
       anonymous: f.anonymous === true,
-      name: f.anonymous === true ? '' : text_(f.name, 80),
-      mobile: text_(f.mobile, 20),
-      place: text_(f.place, 80),
-      age_range: text_(f.age_range, 20),
-      scam_type: f.scam_type ? pick_(f.scam_type, SCAM_TYPES, 'other') : '',
-      story_text: text_(f.story_text, 5000),
+      name: f.anonymous === true ? '' : f.name,
+      mobile: f.mobile, place: f.place, age_range: f.age_range, scam_type: f.scam_type,
+      story_text: f.story_text,
       audio_url: audioUrl,
-      audio_seconds: typeof f.audio_seconds === 'number' ? f.audio_seconds : '',
-      transcript: '',
-      transcript_en: '',
-      detected_lang: text_(f.detected_lang, 10),
-      transcription_status: hasAudio ? 'pending' : 'n/a',
+      audio_seconds: f.audio_seconds || '',
+      transcript: '', transcript_en: '',
+      detected_lang: f.detected_lang || '',
+      transcription_status: audioFileId ? 'pending' : 'n/a',
       consent_contact: f.consent_contact === true,
       consent_promo: f.consent_promo === true,
-      source: text_(f.source, 200),
-      user_agent: text_(f.user_agent, 120),
-      review_status: 'new',
-      team_notes: '',
-      retries: 0
+      source: f.source, user_agent: f.user_agent,
+      review_status: 'new', team_notes: '', retries: 0, audio_file_id: audioFileId
     };
-
-    sh.appendRow(COLUMNS.map(function (c) { return row[c]; }));
-    var rowNumber = sh.getLastRow();
-    SpreadsheetApp.flush();
+    sh.appendRow(COLS.map(function (c) { return safe_(row[c]); }));
     CacheService.getScriptCache().remove('count');
-    return { ok: true, id: id, row: rowNumber, audioUrl: audioUrl };
+    return { ok: true, id: id, row: sh.getLastRow(), audioUrl: audioUrl };
   } finally {
     lock.releaseLock();
   }
 }
 
+/** Counts creates per ip_hash in a 1-hour cache window. Only allowed requests are counted. */
 function rateLimited_(hash) {
   var cache = CacheService.getScriptCache();
-  var key = 'rl_' + hash.slice(0, 40);
+  var key = 'rl_' + hash.slice(0, 64);
   var n = Number(cache.get(key) || 0);
   if (n >= RATE_LIMIT_PER_HOUR) return true;
   cache.put(key, String(n + 1), 3600);
   return false;
 }
 
-/** SSS-XXXX, unique within the sheet. */
-function uniqueId_(sh) {
-  var last = sh.getLastRow();
-  var existing = {};
-  if (last > 1) {
-    sh.getRange(2, COL.id, last - 1, 1).getValues().forEach(function (r) { existing[r[0]] = true; });
-  }
-  for (var tries = 0; tries < 50; tries++) {
-    var id = 'SSS-';
-    for (var i = 0; i < 4; i++) id += ID_ALPHABET.charAt(Math.floor(Math.random() * ID_ALPHABET.length));
-    if (!existing[id]) return id;
-  }
-  throw new Error('Could not generate a unique id');
-}
-
-/** Decode base64 → private file in FOLDER_ID named SSS-XXXX_<timestamp>.<ext>. Never shared. */
-function saveAudio_(id, when, audio) {
-  var ext = String(audio.filename || '').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'webm';
-  var mime = /^audio\/[a-z0-9.+-]+$/.test(audio.mimeType || '') ? audio.mimeType : 'application/octet-stream';
-  var stamp = Utilities.formatDate(when, TZ, 'yyyyMMdd-HHmmss');
-  var blob = Utilities.newBlob(Utilities.base64Decode(audio.base64), mime, id + '_' + stamp + '.' + ext);
-  var folder = DriveApp.getFolderById(props_().getProperty('FOLDER_ID'));
-  var file = folder.createFile(blob);
-  return file.getUrl();
-}
-
-function pick_(v, allowed, fallback) {
-  return allowed.indexOf(v) >= 0 ? v : fallback;
-}
-
-/**
- * Clean user text for a cell. Values that start with = + - @ would be read as
- * formulas (and "+91…" as a number), so they get a leading apostrophe.
- */
-function text_(v, max) {
-  var s = String(v == null ? '' : v).slice(0, max);
-  return /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
-}
-
-// ---------------------------------------------------------------------------
-// update / count
-// ---------------------------------------------------------------------------
-
 function findRow_(sh, id) {
-  if (!/^SSS-[A-Z0-9]{4}$/.test(String(id))) return 0;
-  var hit = sh.getRange(2, COL.id, Math.max(1, sh.getLastRow() - 1), 1)
-    .createTextFinder(String(id)).matchEntireCell(true).findNext();
-  return hit ? hit.getRow() : 0;
+  if (!id) return -1;
+  var hit = sh.getRange(1, col_('id'), sh.getLastRow(), 1).createTextFinder(String(id)).matchEntireCell(true).findNext();
+  return hit ? hit.getRow() : -1;
 }
 
 function update_(body) {
   var sh = sheet_();
-  var row = findRow_(sh, body.id);
-  if (!row) return { ok: false };
-  writeTranscript_(sh, row, body);
+  var r = findRow_(sh, body.id);
+  if (r < 2) return { ok: false, error: 'not found' };
+  if (body.transcript !== undefined) sh.getRange(r, col_('transcript')).setValue(safe_(body.transcript));
+  if (body.transcript_en !== undefined) sh.getRange(r, col_('transcript_en')).setValue(safe_(body.transcript_en));
+  if (body.detected_lang !== undefined) sh.getRange(r, col_('detected_lang')).setValue(safe_(body.detected_lang));
+  if (body.status) sh.getRange(r, col_('transcription_status')).setValue(safe_(body.status));
   return { ok: true };
-}
-
-function writeTranscript_(sh, row, t) {
-  if (t.status === 'done') {
-    sh.getRange(row, COL.transcript, 1, 4).setValues([[
-      text_(t.transcript, CELL_LIMIT),
-      text_(t.transcript_en, CELL_LIMIT),
-      text_(t.detected_lang, 10),
-      'done'
-    ]]);
-  } else {
-    sh.getRange(row, COL.transcription_status).setValue('failed');
-  }
 }
 
 function count_() {
   var cache = CacheService.getScriptCache();
-  var cached = cache.get('count');
-  if (cached) return Number(cached);
-  var n = Math.max(0, sheet_().getLastRow() - 1);
-  cache.put('count', String(n), 300);
-  return n;
+  var c = cache.get('count');
+  if (c === null) { c = String(Math.max(0, sheet_().getLastRow() - 1)); cache.put('count', c, 300); }
+  return { ok: true, count: Number(c) };
 }
 
-// ---------------------------------------------------------------------------
-// Retry job (time-driven trigger, every 15 minutes)
-// ---------------------------------------------------------------------------
+/* ---------------- Transcription retry (time-driven, every 15 min) ---------------- */
 
-/**
- * Re-transcribes rows whose status is `pending` or `failed` and `retries < 3`.
- * `pending` rows younger than 5 minutes are skipped: Vercel may still be on them.
- */
-function retryPending() {
-  var key = props_().getProperty('GROQ_API_KEY');
-  if (!key) { console.warn('GROQ_API_KEY not set: skipping'); return; }
-  var started = Date.now();
-  var sh = sheet_();
-  var last = sh.getLastRow();
-  if (last < 2) return;
-  var data = sh.getRange(2, 1, last - 1, COLUMNS.length).getValues();
-
-  for (var i = 0; i < data.length; i++) {
-    if (Date.now() - started > 4.5 * 60 * 1000) break; // stay inside the 6-minute limit
-    var r = data[i];
-    var status = r[COL.transcription_status - 1];
-    var retries = Number(r[COL.retries - 1] || 0);
-    var url = r[COL.audio_url - 1];
-    if ((status !== 'pending' && status !== 'failed') || retries >= MAX_RETRIES || !url) continue;
-    var submitted = r[COL.submitted_at - 1];
-    if (status === 'pending' && submitted instanceof Date && Date.now() - submitted.getTime() < 5 * 60 * 1000) continue;
-
-    // Re-find the row by id before each write: the team may sort or delete rows
-    // while this loop runs, so the snapshot's row numbers can go stale.
-    var id = r[COL.id - 1];
-    var rowNumber = findRow_(sh, id);
-    if (!rowNumber) continue;
-    sh.getRange(rowNumber, COL.retries).setValue(retries + 1);
-    try {
-      var file = DriveApp.getFileById(fileIdFromUrl_(url));
-      var blob = file.getBlob();
-      var ext = file.getName().split('.').pop().toLowerCase();
-      var t = groq_('transcriptions', blob, ext, key, 'verbose_json');
-      var text = String(t.text || '').trim();
-      var lang = langCode_(t.language, text);
-      var en = lang === 'en' ? text : String(groq_('translations', blob, ext, key, 'json').text || '').trim();
-      rowNumber = findRow_(sh, id);
-      if (rowNumber) writeTranscript_(sh, rowNumber, { status: 'done', transcript: text, transcript_en: en, detected_lang: lang });
-    } catch (err) {
-      console.error('retry ' + id + ': ' + err);
-      rowNumber = findRow_(sh, id);
-      if (rowNumber) sh.getRange(rowNumber, COL.transcription_status).setValue('failed');
-    }
-  }
-}
-
-function fileIdFromUrl_(url) {
-  var m = String(url).match(/\/d\/([A-Za-z0-9_-]+)/) || String(url).match(/[?&]id=([A-Za-z0-9_-]+)/);
-  if (!m) throw new Error('Bad Drive URL: ' + url);
-  return m[1];
-}
-
-function groq_(endpoint, blob, ext, key, format) {
-  var name = 'audio.' + (ext === 'oga' ? 'ogg' : ext);
-  var res = UrlFetchApp.fetch(GROQ_BASE + endpoint, {
+function groq_(endpoint, blob) {
+  var res = UrlFetchApp.fetch('https://api.groq.com/openai/v1/audio/' + endpoint, {
     method: 'post',
-    headers: { Authorization: 'Bearer ' + key },
-    payload: {
-      file: blob.copyBlob().setName(name),
-      model: GROQ_MODEL,
-      response_format: format,
-      temperature: '0'
-    },
+    headers: { Authorization: 'Bearer ' + props_().getProperty('GROQ_API_KEY') },
+    payload: { file: blob, model: 'whisper-large-v3', response_format: 'verbose_json' },
     muteHttpExceptions: true
   });
-  if (res.getResponseCode() !== 200) {
-    throw new Error('Groq ' + endpoint + ' HTTP ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
-  }
+  if (res.getResponseCode() !== 200) throw new Error('Groq ' + endpoint + ' ' + res.getResponseCode() + ': ' + res.getContentText().slice(0, 200));
   return JSON.parse(res.getContentText());
 }
 
-/** Same mapping as src/lib/groq.ts langCode(). */
-function langCode_(language, text) {
-  var l = String(language || '').toLowerCase();
-  var latin = (text.match(/[A-Za-z]/g) || []).length;
-  var tamil = (text.match(/[஀-௿]/g) || []).length;
-  if (l === 'english' || l === 'en') return tamil > latin * 0.15 ? 'mixed' : 'en';
-  if (l === 'tamil' || l === 'ta') return latin > (tamil + latin) * 0.2 ? 'mixed' : 'ta';
-  return l ? 'mixed' : '';
+function langCode_(name) {
+  var n = String(name || '').toLowerCase();
+  if (n === 'tamil' || n === 'ta') return 'ta';
+  if (n === 'english' || n === 'en') return 'en';
+  return n || 'unknown';
 }
 
-// ---------------------------------------------------------------------------
-// One-time setup (run from the editor)
-// ---------------------------------------------------------------------------
+/** submitted_at comes back as a Date (Sheets parses it) or as the 'yyyy-MM-dd HH:mm:ss' IST string. */
+function submittedMs_(v) {
+  if (v instanceof Date) return v.getTime();
+  var m = String(v || '').match(/^(\d{4})-(\d{2})-(\d{2}) (\d{2}):(\d{2}):(\d{2})$/);
+  return m ? Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +m[6]) - 330 * 60 * 1000 : 0;
+}
+
+function retryPending() {
+  var sh = sheet_();
+  var last = sh.getLastRow();
+  if (last < 2) return;
+  var data = sh.getRange(2, 1, last - 1, COLS.length).getValues();
+  var done = 0;
+  for (var i = 0; i < data.length && done < 10; i++) {
+    var r = data[i];
+    var status = r[col_('transcription_status') - 1];
+    var retries = Number(r[col_('retries') - 1]) || 0;
+    var fileId = r[col_('audio_file_id') - 1];
+    if ((status !== 'pending' && status !== 'failed') || retries >= 3 || !fileId) continue;
+    // FIX 3: leave brand-new 'pending' rows to the website, which is transcribing them right now.
+    if (status === 'pending' && Date.now() - submittedMs_(r[col_('submitted_at') - 1]) < PENDING_GRACE_MS) continue;
+
+    // FIX 2: the snapshot's row numbers go stale if the team sorts, filters-and-deletes or
+    // inserts rows while this runs, so find the row by its id right before every write.
+    var id = r[col_('id') - 1];
+    var row = findRow_(sh, id);
+    if (row < 2) continue;
+    sh.getRange(row, col_('retries')).setValue(retries + 1);
+    try {
+      var blob = DriveApp.getFileById(fileId).getBlob();
+      var tr = groq_('transcriptions', blob);
+      var lang = langCode_(tr.language);
+      var en = '';
+      if (lang !== 'en') en = groq_('translations', DriveApp.getFileById(fileId).getBlob()).text || '';
+      row = findRow_(sh, id);
+      if (row < 2) continue;
+      sh.getRange(row, col_('transcript')).setValue(safe_(tr.text || ''));
+      sh.getRange(row, col_('transcript_en')).setValue(safe_(lang === 'en' ? (tr.text || '') : en));
+      sh.getRange(row, col_('detected_lang')).setValue(lang);
+      sh.getRange(row, col_('transcription_status')).setValue('done');
+    } catch (err) {
+      console.error(id + ': ' + err);
+      row = findRow_(sh, id);
+      if (row >= 2) sh.getRange(row, col_('transcription_status')).setValue('failed');
+    }
+    done++;
+  }
+}
+
+/* ---------------- One-time setup ---------------- */
 
 function setup() {
-  var p = props_();
-  ['SECRET', 'SHEET_ID', 'FOLDER_ID'].forEach(function (k) {
-    if (!p.getProperty(k)) throw new Error('Set the Script Property ' + k + ' first');
-  });
-  var ss = SpreadsheetApp.openById(p.getProperty('SHEET_ID'));
-  ss.setSpreadsheetTimeZone(TZ);
-
-  // Submissions
-  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME, 0);
-  sh.getRange(1, 1, 1, COLUMNS.length).setValues([COLUMNS])
-    .setFontWeight('bold').setBackground('#111111').setFontColor('#F5F0E6');
+  var ss = SpreadsheetApp.openById(props_().getProperty('SHEET_ID'));
+  var sh = ss.getSheetByName(SHEET_NAME) || ss.insertSheet(SHEET_NAME);
+  sh.getRange(1, 1, 1, COLS.length).setValues([COLS]).setFontWeight('bold').setBackground('#111111').setFontColor('#F5F0E6');
   sh.setFrozenRows(1);
   sh.setFrozenColumns(2);
-  if (sh.getMaxColumns() > COLUMNS.length) sh.deleteColumns(COLUMNS.length + 1, sh.getMaxColumns() - COLUMNS.length);
-  sh.hideColumns(COL.retries);
+  sh.setColumnWidth(col_('story_text'), 420);
+  sh.setColumnWidth(col_('transcript'), 420);
+  sh.setColumnWidth(col_('transcript_en'), 420);
+  sh.getRange(2, col_('story_text'), sh.getMaxRows() - 1, 1).setWrap(true);
+  sh.hideColumns(col_('retries'), 2); // retries + audio_file_id
 
-  var body = function (col) { return sh.getRange(2, col, sh.getMaxRows() - 1, 1); };
-  body(COL.submitted_at).setNumberFormat('yyyy-mm-dd hh:mm:ss');
-  body(COL.mobile).setNumberFormat('@'); // keep +91… as text
-  [COL.story_text, COL.transcript, COL.transcript_en].forEach(function (c) {
-    sh.setColumnWidth(c, 360);
-    body(c).setWrap(true).setVerticalAlignment('top');
-  });
-  sh.setColumnWidth(COL.submitted_at, 150);
-  sh.setColumnWidth(COL.team_notes, 240);
+  var review = sh.getRange(2, col_('review_status'), sh.getMaxRows() - 1, 1);
+  review.setDataValidation(SpreadsheetApp.newDataValidation()
+    .requireValueInList(['new', 'read', 'shortlist', 'winner', 'reject'], true).build());
 
-  // review_status: dropdown
-  body(COL.review_status).setDataValidation(
-    SpreadsheetApp.newDataValidation().requireValueInList(REVIEW_STATUSES, true).setAllowInvalid(false).build()
-  );
-
-  // Whole-row colours by review_status: shortlist = green, winner = gold, reject = grey.
-  var rowsRange = sh.getRange(2, 1, sh.getMaxRows() - 1, COLUMNS.length);
-  var v = columnLetter_(COL.review_status);
-  var rule = function (value, bg, fg) {
-    return SpreadsheetApp.newConditionalFormatRule()
-      .whenFormulaSatisfied('=$' + v + '2="' + value + '"')
-      .setBackground(bg).setFontColor(fg).setRanges([rowsRange]).build();
-  };
+  var full = sh.getRange(2, 1, sh.getMaxRows() - 1, COLS.length);
+  var L = String.fromCharCode(64 + col_('review_status')); // column letter (V)
   sh.setConditionalFormatRules([
-    rule('winner', '#F4D35E', '#111111'),
-    rule('shortlist', '#CDE8DD', '#0F3D32'),
-    rule('reject', '#E4E2DE', '#8A857C')
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + L + '2="shortlist"').setBackground('#DCEFE6').setRanges([full]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + L + '2="winner"').setBackground('#F8E7B0').setRanges([full]).build(),
+    SpreadsheetApp.newConditionalFormatRule().whenFormulaSatisfied('=$' + L + '2="reject"').setFontColor('#9E9E9E').setRanges([full]).build()
   ]);
 
-  buildStats_(ss);
-  console.log('Setup done.');
-}
-
-function buildStats_(ss) {
-  var st = ss.getSheetByName(STATS_NAME) || ss.insertSheet(STATS_NAME);
+  var st = ss.getSheetByName('Stats') || ss.insertSheet('Stats');
   st.clear();
-  var S = "'" + SHEET_NAME + "'!";
-  var c = function (name) { var l = columnLetter_(COL[name]); return S + l + '2:' + l; };
-  var rows = [['Metric', 'Value'], ['Total stories', '=COUNTA(' + c('id') + ')'], ['', '']];
-  rows.push(['By mode', '']);
-  MODES.forEach(function (m) { rows.push(['  ' + m, '=COUNTIF(' + c('mode') + ',"' + m + '")']); });
-  rows.push(['', ''], ['By scam type', '']);
-  SCAM_TYPES.forEach(function (t) { rows.push(['  ' + t, '=COUNTIF(' + c('scam_type') + ',"' + t + '")']); });
-  rows.push(['  (not given)', '=COUNTA(' + c('id') + ')-SUM(B' + (rows.length - SCAM_TYPES.length + 1) + ':B' + rows.length + ')']);
-  rows.push(['', ''], ['By UI language', '']);
-  ['ta', 'en'].forEach(function (l) { rows.push(['  ' + l, '=COUNTIF(' + c('ui_lang') + ',"' + l + '")']); });
-  rows.push(['', ''], ['Transcription', '']);
-  ['n/a', 'pending', 'done', 'failed'].forEach(function (s) { rows.push(['  ' + s, '=COUNTIF(' + c('transcription_status') + ',"' + s + '")']); });
-  rows.push(['', ''], ['Review', '']);
-  REVIEW_STATUSES.forEach(function (s) { rows.push(['  ' + s, '=COUNTIF(' + c('review_status') + ',"' + s + '")']); });
-  rows.push(['', '']);
-  rows.push(['With a mobile number', '=COUNTIF(' + c('mobile') + ',"?*")']);
-  rows.push(['Promo consent given', '=COUNTIF(' + c('consent_promo') + ',TRUE)']);
-  rows.push(['Public counter (cached 5 min on the site)', '=B2']);
-  st.getRange(1, 1, rows.length, 2).setValues(rows);
-  st.getRange(1, 1, 1, 2).setFontWeight('bold');
-  st.setColumnWidth(1, 300);
-  st.setFrozenRows(1);
+  st.getRange('A1:B1').setValues([['Metric', 'Value']]).setFontWeight('bold');
+  st.getRange('A2:B8').setFormulas([
+    ['="Total stories"', '=COUNTA(Submissions!B2:B)'],
+    ['="Voice (recorded)"', '=COUNTIF(Submissions!C2:C,"voice")'],
+    ['="Voice (uploaded)"', '=COUNTIF(Submissions!C2:C,"upload")'],
+    ['="Written"', '=COUNTIF(Submissions!C2:C,"text")'],
+    ['="With mobile number"', '=COUNTIF(Submissions!G2:G,"?*")'],
+    ['="Shortlisted"', '=COUNTIF(Submissions!V2:V,"shortlist")'],
+    ['="Transcription failed"', '=COUNTIF(Submissions!Q2:Q,"failed")']
+  ]);
+  st.getRange('D1').setValue('By scam type').setFontWeight('bold');
+  st.getRange('D2').setFormula('=QUERY(Submissions!J2:J,"select J, count(J) where J is not null group by J order by count(J) desc label count(J) \'\'",0)');
+
+  var def = ss.getSheetByName('Sheet1');
+  if (def && def.getLastRow() === 0 && ss.getSheets().length > 1) ss.deleteSheet(def);
 }
 
-function columnLetter_(n) {
-  var s = '';
-  while (n > 0) { var m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); }
-  return s;
-}
-
-/** Creates (or recreates) the 15-minute retryPending trigger. */
 function installTriggers() {
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === 'retryPending') ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger('retryPending').timeBased().everyMinutes(15).create();
-  console.log('retryPending will run every 15 minutes.');
+}
+
+/** Run from the editor to check everything works. Adds one test row; delete it afterwards. */
+function testCreate() {
+  var res = doPost({ postData: { contents: JSON.stringify({
+    secret: props_().getProperty('SECRET'),
+    action: 'create',
+    fields: { mode: 'text', ui_lang: 'ta', anonymous: true, story_text: 'TEST — setup check, please delete',
+      consent_contact: true, consent_promo: false, source: 'setup-test', scam_type: 'Other' }
+  }) } });
+  console.log(res.getContent());
 }

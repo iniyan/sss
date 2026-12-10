@@ -54,10 +54,13 @@ You don't need to add any columns. `setup()` does that.
    **Review permissions** → choose the campaign account → **Advanced** →
    **Go to SSS backend (unsafe)** → **Allow**. ("Unsafe" only means Google hasn't
    reviewed your own script.)
-4. The log should say `Setup done.` In the Sheet you'll now see:
+4. The run should finish with no error. In the Sheet you'll now see:
    - **Submissions**: the header row (bold, frozen), a `review_status` dropdown,
-     and row colours: shortlist = green, winner = gold, reject = grey.
-   - **Stats**: totals by mode, scam type, language, transcription and review status.
+     and row colours: shortlist = green, winner = gold, reject = grey text.
+     The last two columns, `retries` and `audio_file_id`, are hidden.
+   - **Stats**: totals by mode, with a mobile number, shortlisted and failed
+     transcriptions, plus a count by scam type.
+5. Optional: run **`testCreate`**. It adds one test row; delete it afterwards.
 
 ## 6. Deploy as a web app
 
@@ -89,8 +92,12 @@ Redeploy the site so it picks them up.
 2. Check **⏰ Triggers** (left sidebar): `retryPending` should run every 15 minutes.
 
 `retryPending()` re-transcribes voice notes whose status is `pending` (older than
-5 minutes) or `failed`, at most 3 times each. The count is in a hidden `retries`
-column at the far right of the Submissions sheet.
+5 minutes, so it doesn't race the site) or `failed`, up to 10 rows per run and at
+most 3 times each. It finds each row by its `id` before writing, so sorting the
+sheet while it runs is safe. The count is in the hidden `retries` column.
+
+The script also limits each visitor to 5 stories an hour across all Vercel
+instances, using the salted `ip_hash` the site sends (never the raw IP).
 
 ## 9. Test
 
@@ -111,7 +118,8 @@ The `/exec` URL stays the same. (Saving alone does **not** update the live web a
 - `review_status`: `new` → `read` → `shortlist` / `winner` / `reject`. Use the dropdown.
 - `team_notes`: free text for the team.
 - Don't rename, reorder or delete columns: the script writes by position.
-  Add your own columns **after** the hidden `retries` column if you need more.
+  Add your own columns **after** the hidden `audio_file_id` column if you need more.
+- Sorting and filtering rows is fine.
 - Don't edit `id`: it's how the site updates transcripts.
 
 ## Troubleshooting
@@ -119,7 +127,7 @@ The `/exec` URL stays the same. (Saving alone does **not** update the live web a
 | Symptom | Fix |
 |---|---|
 | Site says "We couldn't save your story" | Check `APPS_SCRIPT_URL` / `APPS_SCRIPT_SECRET` in Vercel match, and that the deployment is **Anyone** access. Open **Executions** in Apps Script for errors. |
-| `Run setup() first` in Executions | Run `setup()` once from the editor. |
+| `Cannot read properties of null` in Executions | The sheet tab isn't named **Submissions**: run `setup()` once from the editor. |
 | Rows stay `pending` | Check `GROQ_API_KEY` in Script Properties and Vercel; check Groq's rate limits. The original audio is always saved. |
 | `.aac` uploads stay `failed` | Raw AAC isn't on Groq's list of formats. The audio is saved; the team can listen to it in Drive. |
 | You changed the code but nothing happened | Deploy a **new version** (see above). |
