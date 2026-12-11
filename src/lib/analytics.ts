@@ -1,7 +1,9 @@
 /**
- * Funnel events (PRD §3). Sent to Vercel Analytics custom events.
- * Note: Vercel custom events need a Pro or Enterprise plan; on Hobby only page
- * views are recorded and these calls are no-ops.
+ * Funnel events (PRD §3). Each one goes to:
+ * - Google Tag Manager's dataLayer, where one GTM trigger + GA4 event tag forward
+ *   it to Google Analytics (setup in README → Analytics);
+ * - Vercel Analytics custom events (recorded on Pro/Enterprise plans only).
+ * Never put personal data (names, numbers, story text) in event properties.
  */
 import { track as vercelTrack } from "@vercel/analytics";
 
@@ -20,9 +22,36 @@ export type FunnelEvent =
 
 type Props = Record<string, string | number | boolean | null>;
 
+/**
+ * Parameters GA receives. Every push sets all of them (unused ones to undefined)
+ * because GTM's data layer remembers keys from earlier pushes: without the reset,
+ * a share_clicked could carry the `mode` of an earlier submit_success.
+ */
+const GA_PARAMS = ["mode", "secs", "step", "reason", "channel", "lang"] as const;
+
+declare global {
+  interface Window {
+    dataLayer?: Record<string, unknown>[];
+  }
+}
+
+function pushToDataLayer(event: FunnelEvent, props?: Props): void {
+  // GA4 already records page views itself; sending ours too would double-count them.
+  if (event === "page_view" || typeof window === "undefined") return;
+  const p: Props = { ...props };
+  if ("n" in p) {
+    p.step = p.n; // clearer than "n" in GA reports
+    delete p.n;
+  }
+  const entry: Record<string, unknown> = { event: `sss_${event}` };
+  for (const k of GA_PARAMS) entry[k] = p[k] ?? undefined;
+  (window.dataLayer ||= []).push(entry);
+}
+
 export function track(event: FunnelEvent, props?: Props): void {
   try {
     if (process.env.NODE_ENV !== "production") console.debug("[track]", event, props ?? {});
+    pushToDataLayer(event, props);
     vercelTrack(event, props);
   } catch {
     // Analytics must never break the form.
