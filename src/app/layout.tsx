@@ -49,13 +49,13 @@ const bootScript = `(function(){try{var d=document.documentElement;var l=localSt
 )});if(l==="en"||l==="ta")d.lang=l;if(!matchMedia("(prefers-reduced-motion: reduce)").matches)d.classList.add("motion")}catch(e){}})();`;
 
 /**
- * Google Tag Manager (Google Analytics runs inside it). Production builds only, so
- * local dev visits don't count. Loaded after hydration to keep it off the LCP path.
- * The `gtm.start` push is the standard GTM init that lets Page View triggers fire.
+ * Google Analytics 4 (gtag.js). Production builds only, so local dev visits don't
+ * count. Loaded after hydration to keep it off the LCP path. Funnel events are sent
+ * with gtag('event', …) from src/lib/analytics.ts.
  */
-const GTM_ID = "GTM-TLFBNMRD";
-const loadGtm = process.env.NODE_ENV === "production";
-const gtmInit = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());dataLayer.push({'gtm.start':new Date().getTime(),event:'gtm.js'});`;
+const GA_ID = "G-SKGZ6M01S7";
+const loadGa = process.env.NODE_ENV === "production";
+const gaInit = `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}window.gtag=gtag;gtag('js',new Date());gtag('config','${GA_ID}');`;
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
@@ -68,17 +68,6 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script dangerouslySetInnerHTML={{ __html: bootScript }} />
       </head>
       <body>
-        {loadGtm && (
-          <noscript>
-            <iframe
-              src={`https://www.googletagmanager.com/ns.html?id=${GTM_ID}`}
-              height="0"
-              width="0"
-              style={{ display: "none", visibility: "hidden" }}
-              title="Google Tag Manager"
-            />
-          </noscript>
-        )}
         <LangProvider>
           <SiteHeader />
           <main id="main">{children}</main>
@@ -86,10 +75,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <Toast />
         </LangProvider>
         <Analytics />
-        {loadGtm && (
+        {loadGa && (
           <>
-            <Script id="gtm-init" strategy="afterInteractive">{gtmInit}</Script>
-            <Script id="gtm" strategy="afterInteractive" src={`https://www.googletagmanager.com/gtm.js?id=${GTM_ID}`} />
+            <Script id="ga-init" strategy="afterInteractive">{gaInit}</Script>
+            <Script id="ga" strategy="afterInteractive" src={`https://www.googletagmanager.com/gtag/js?id=${GA_ID}`} />
           </>
         )}
       </body>
