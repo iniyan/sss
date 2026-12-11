@@ -73,23 +73,17 @@ Secrets never reach the browser: only `NEXT_PUBLIC_*` values are bundled.
 5. **Analytics → Enable** for Vercel Web Analytics. Page views work on every plan;
    the funnel's **custom events need a Pro or Enterprise plan** (on Hobby they're silently dropped).
 
-### Google Analytics events (Tag Manager, one-time)
+### Google Analytics
 
-The site loads Tag Manager `GTM-TLFBNMRD` and pushes each funnel event to the data
-layer as `sss_<event>` (`src/lib/analytics.ts`). GA4 gets page views on its own; for
-the funnel events, set this up once in [tagmanager.google.com](https://tagmanager.google.com):
+The root layout loads the GA4 tag `G-SKGZ6M01S7` (gtag.js, production builds only).
+GA4 records page views itself, and `src/lib/analytics.ts` sends each funnel event with
+`gtag('event', 'sss_<event>', params)`, so no Tag Manager setup is needed.
 
-1. **Variables → User-Defined → New → Data Layer Variable**, one each for
-   `mode`, `secs`, `step`, `reason`, `channel`, `lang` (variable name = key, Version 2).
-2. **Triggers → New → Custom Event**: event name `^sss_`, tick **Use regex matching**,
-   fires on **All Custom Events**. Name it `SSS funnel events`.
-3. **Tags → New → Google Analytics: GA4 Event**: Measurement ID `G-HPQ2DL2W31`,
-   Event Name `{{Event}}`. Under **Event Parameters** add the six rows
-   `mode` = `{{mode}}`, `secs` = `{{secs}}` and so on. Trigger: `SSS funnel events`.
-4. **Preview** the site and check the events appear, then **Submit → Publish**.
-5. Optional, in GA4 **Admin → Custom definitions**: add `mode`, `step`, `reason`,
-   `channel`, `lang` as event-scoped dimensions and `secs` as a metric, so they show
-   in reports. In **Admin → Events**, mark `sss_submit_success` as a key event.
+Recommended, once, in GA4 **Admin**:
+
+- **Events** (or **Key events**): mark `sss_submit_success` as a key event.
+- **Custom definitions**: add `mode`, `step`, `reason`, `channel`, `lang` as
+  event-scoped custom dimensions and `secs` as a custom metric, so they show in reports.
 
 | Event | When | Parameters |
 |---|---|---|
