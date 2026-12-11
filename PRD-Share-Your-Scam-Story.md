@@ -139,7 +139,7 @@ UPI / payment · Bank or OTP call · "Digital arrest" / fake police · Job offer
 
 ### 7.3 Step 2 — About you
 - **Anonymous toggle**, ON by default. When ON, the name field is hidden, with the line *"We won't show your name anywhere."*
-- **Mobile number** (optional, Indian 10-digit plus +91 or international): *"Add your number if you want a chance at the prize — we'll only call winners."*
+- **Mobile number** (required when Anonymous is OFF, optional when ON; Indian 10-digit plus +91 or international): *"Add your number if you want a chance at the prize — we'll only call winners."*
 - **Name** (optional, shown when Anonymous is OFF)
 - **Place**: town/city (optional, free text with a Tamil Nadu district suggestion list)
 - **Age range** (optional chips): under 25 · 25–40 · 40–60 · 60+. Useful for content angles. Can be dropped if it hurts conversion.
@@ -223,7 +223,7 @@ Browser ──(multipart: fields + audio ≤ 4 MB)──▶ Vercel route /api/su
 | `ui_lang` | `ta` / `en` (site language) |
 | `anonymous` | TRUE/FALSE |
 | `name` | blank if anonymous |
-| `mobile` | normalised E.164, optional |
+| `mobile` | normalised E.164; required unless anonymous |
 | `place` | free text |
 | `age_range` | optional |
 | `scam_type` | chip value |

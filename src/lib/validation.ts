@@ -169,6 +169,10 @@ export function validateSubmission(input: unknown, hasAudio: boolean): Validatio
   if (!hasAudio && data.mode !== "text") {
     return { ok: false, reason: "invalid", issues: ["audio"] };
   }
+  // A named story needs a mobile number; only anonymous stories may leave it out.
+  if (!data.anonymous && !data.mobile) {
+    return { ok: false, reason: "invalid", issues: ["mobile"] };
+  }
   if (data.anonymous) data.name = "";
   return { ok: true, data };
 }

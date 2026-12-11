@@ -79,8 +79,15 @@ describe("validateSubmission", () => {
   it("blanks the name when anonymous", () => {
     const r = validateSubmission({ ...base, name: "Ravi" }, false);
     expect(r.ok && r.data.name).toBe("");
-    const named = validateSubmission({ ...base, anonymous: false, name: "Ravi" }, false);
+    const named = validateSubmission({ ...base, anonymous: false, name: "Ravi", mobile: "98765 43210" }, false);
     expect(named.ok && named.data.name).toBe("Ravi");
+  });
+
+  it("requires a mobile number unless anonymous", () => {
+    expect(validateSubmission({ ...base, anonymous: false, mobile: "" }, false)).toEqual({ ok: false, reason: "invalid", issues: ["mobile"] });
+    expect(validateSubmission({ ...base, anonymous: false, mobile: "   " }, false).ok).toBe(false);
+    expect(validateSubmission({ ...base, anonymous: false, mobile: "+91 98765 43210" }, false).ok).toBe(true);
+    expect(validateSubmission({ ...base, anonymous: true, mobile: "" }, false).ok).toBe(true);
   });
 
   it("rejects unknown chips and audio over 200 s", () => {

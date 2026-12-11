@@ -28,8 +28,14 @@ export function DetailsStep({
 
   useEffect(() => trackOnce("details_viewed"), []);
 
+  // The mobile number is required unless the story is sent without a name.
+  const mobileOk = (v: string) => {
+    const n = normalizeMobile(v);
+    return n !== null && (draft.anonymous || n !== "");
+  };
+
   const next = (e: React.MouseEvent<HTMLButtonElement>) => {
-    if (normalizeMobile(draft.mobile) === null) {
+    if (!mobileOk(draft.mobile)) {
       setMobileError(true);
       shake(e.currentTarget);
       document.getElementById("ph")?.focus();
@@ -46,7 +52,10 @@ export function DetailsStep({
         className="tog"
         role="switch"
         aria-checked={draft.anonymous}
-        onClick={() => onChange({ anonymous: !draft.anonymous })}
+        onClick={() => {
+          onChange({ anonymous: !draft.anonymous });
+          setMobileError(false);
+        }}
       >
         <span>
           <b>{d.anonB}</b>
@@ -66,7 +75,13 @@ export function DetailsStep({
 
       <div className="field">
         <label htmlFor="ph">
-          <span>{d.ph}</span> <small>{d.opt}</small>
+          <span>{d.ph}</span>
+          {draft.anonymous && (
+            <>
+              {" "}
+              <small>{d.opt}</small>
+            </>
+          )}
         </label>
         <input
           type="tel"
@@ -76,11 +91,12 @@ export function DetailsStep({
           maxLength={24}
           placeholder="98765 43210"
           value={draft.mobile}
+          required={!draft.anonymous}
           aria-invalid={mobileError || undefined}
           aria-describedby="ph-hint"
           onChange={(e) => {
             onChange({ mobile: e.target.value });
-            if (mobileError && normalizeMobile(e.target.value) !== null) setMobileError(false);
+            if (mobileError && mobileOk(e.target.value)) setMobileError(false);
           }}
         />
         <div className="hint" id="ph-hint">
